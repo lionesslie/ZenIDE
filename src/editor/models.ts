@@ -33,6 +33,22 @@ export function getModelPath(
   return model ? (model as any).__zenPath : undefined;
 }
 
+export function replaceModelContent(path: string, content: string): void {
+  const model = getModel(path);
+  if (!model) return;
+  model.pushEditOperations(
+    [],
+    [
+      {
+        range: model.getFullModelRange(),
+        text: content,
+        forceMoveMarkers: true,
+      },
+    ],
+    () => null
+  );
+}
+
 export function disposeModel(path: string): void {
   const key = pathKey(path);
   const model = modelMap.get(key);

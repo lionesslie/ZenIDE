@@ -1,7 +1,12 @@
 import { create } from "zustand";
 import * as api from "./api";
 import { defaultConfig } from "./config";
-import { disposeModel, ensureModel, getModel } from "./editor/models";
+import {
+  disposeModel,
+  ensureModel,
+  getModel,
+  replaceModelContent,
+} from "./editor/models";
 import { applyEditorFont, applyTheme, applyUiSettings } from "./theme";
 import { emit } from "./bus";
 import { detectLanguage } from "./utils/language";
@@ -80,8 +85,89 @@ function writeBreakpoints(workspace: string | null, breakpoints: Breakpoint[]) {
   }
 }
 
+function sessionStorageKey(workspace: string | null): string {
+  return "zenide.session." + pathKey(workspace ?? "none");
+}
+
+interface SessionState {
+  files: string[];
+  active: string | null;
+}
+
+function readSession(workspace: string | null): SessionState {
+  try {
+    const raw = localStorage.getItem(sessionStorageKey(workspace));
+    const parsed = raw ? JSON.parse(raw) : null;
+    const files = Array.isArray(parsed?.files)
+      ? parsed.files.filter((value: unknown) => typeof value === "string")
+      : [];
+    const active = typeof parsed?.active === "string" ? parsed.active : null;
+    return { files: files.slice(0, 40), active };
+  } catch {
+    return { files: [], active: null };
+  }
+}
+
+let restoringSession = false;
+
+function persistSession(state: {
+  workspace: string | null;
+  openFiles: OpenFile[];
+  activeFile: string | null;
+}): void {
+  if (!state.workspace || restoringSession) return;
+  try {
+    localStorage.setItem(
+      sessionStorageKey(state.workspace),
+      JSON.stringify({
+        files: state.openFiles.map((file) => file.path),
+        active: state.activeFile,
+      })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readEditorZoom(): number {
+  const raw = localStorage.getItem("zenide.editorZoom");
+  const parsed = raw ? Number(raw) : 0;
+  return Number.isFinite(parsed)
+    ? Math.max(-10, Math.min(20, Math.round(parsed)))
+    : 0;
+}
+
 function cloneConfig(config: ZenConfig): ZenConfig {
   return JSON.parse(JSON.stringify(config)) as ZenConfig;
+}
+
+function replaceAllOccurrences(
+  text: string,
+  query: string,
+  replacement: string,
+  caseSensitive: boolean
+): { text: string; count: number } {
+  if (!query) return { text, count: 0 };
+  const needle = caseSensitive ? query : query.toLowerCase();
+  let result = "";
+  let from = 0;
+  let count = 0;
+  while (from <= text.length - query.length) {
+    let found = -1;
+    for (let index = from; index <= text.length - query.length; index += 1) {
+      const candidate = text.slice(index, index + query.length);
+      if (caseSensitive ? candidate === needle : candidate.toLowerCase() === needle) {
+        found = index;
+        break;
+      }
+    }
+    if (found < 0) break;
+    result += text.slice(from, found) + replacement;
+    count += 1;
+    from = found + query.length;
+  }
+  result += text.slice(from);
+  return { text: result, count };
 }
 
 interface AppState {
@@ -114,6 +200,9 @@ interface AppState {
   settingsOpen: boolean;
   newProjectOpen: boolean;
   quickOpenOpen: boolean;
+  commandPaletteOpen: boolean;
+  editorZoom: number;
+  revealRequest: { path: string; nonce: number } | null;
   cursor: { line: number; column: number };
   pendingReveal: { path: string; line: number; column: number } | null;
   toasts: ToastItem[];
@@ -144,6 +233,12 @@ interface AppState {
   saveFile: (path: string) => Promise<boolean>;
   saveActive: () => Promise<boolean>;
   saveAll: () => Promise<void>;
+  replaceAcrossFiles: (
+    paths: string[],
+    query: string,
+    replacement: string,
+    caseSensitive: boolean
+  ) => Promise<{ files: number; occurrences: number }>;
   markDirty: (path: string) => void;
   setActiveFile: (path: string) => void;
   setCursor: (line: number, column: number) => void;
@@ -164,6 +259,10 @@ interface AppState {
   setSettingsOpen: (open: boolean) => void;
   setNewProjectOpen: (open: boolean) => void;
   setQuickOpenOpen: (open: boolean) => void;
+  setCommandPaletteOpen: (open: boolean) => void;
+  setEditorZoom: (zoom: number) => void;
+  zoomEditor: (delta: number) => void;
+  revealInExplorer: (path: string, isDir?: boolean) => void;
   toast: (message: string, kind?: ToastItem["kind"]) => void;
   dismissToast: (id: number) => void;
   refreshGit: () => Promise<void>;
@@ -227,6 +326,9 @@ export const useStore = create<AppState>((set, get) => ({
   settingsOpen: false,
   newProjectOpen: false,
   quickOpenOpen: false,
+  commandPaletteOpen: false,
+  editorZoom: readEditorZoom(),
+  revealRequest: null,
   cursor: { line: 1, column: 1 },
   pendingReveal: null,
   toasts: [],
@@ -335,6 +437,8 @@ export const useStore = create<AppState>((set, get) => ({
       debugOutput: "",
       watches: [],
       pythonPackages: [],
+      commandPaletteOpen: false,
+      revealRequest: null,
       treeVersion: state.treeVersion + 1,
     });
     if (!path) {
@@ -360,6 +464,36 @@ export const useStore = create<AppState>((set, get) => ({
       get().refreshBranches(),
       get().refreshGitLog(),
     ]);
+
+    const session = readSession(path);
+    if (session.files.length > 0) {
+      restoringSession = true;
+      try {
+        for (const file of session.files) {
+          try {
+            if (await api.pathExists(file)) {
+              await get().openFile(file);
+            }
+          } catch {
+            // Skip files that disappeared while the workspace was closed.
+          }
+        }
+      } finally {
+        restoringSession = false;
+      }
+      const activePath = session.active;
+      const active = activePath
+        ? get().openFiles.find(
+            (file) => pathKey(file.path) === pathKey(activePath)
+          )
+        : undefined;
+      if (active) {
+        set({ activeFile: active.path, currentFolder: dirName(active.path) });
+      } else if (get().openFiles.length === 0) {
+        set({ currentFolder: path });
+      }
+      persistSession(get());
+    }
   },
 
   refreshProject: async () => {
@@ -389,6 +523,7 @@ export const useStore = create<AppState>((set, get) => ({
           ? { path: existing.path, line, column: column ?? 1 }
           : null,
       });
+      persistSession(get());
       return;
     }
     try {
@@ -401,6 +536,7 @@ export const useStore = create<AppState>((set, get) => ({
         currentFolder: dirName(path),
         pendingReveal: line ? { path, line, column: column ?? 1 } : null,
       }));
+      persistSession(get());
     } catch (error) {
       get().toast(String(error), "error");
     }
@@ -438,6 +574,7 @@ export const useStore = create<AppState>((set, get) => ({
         ),
       };
     });
+    persistSession(get());
   },
 
   closeActive: async () => {
@@ -480,6 +617,59 @@ export const useStore = create<AppState>((set, get) => ({
     }
   },
 
+  replaceAcrossFiles: async (paths, query, replacement, caseSensitive) => {
+    const unique = new Map<string, string>();
+    for (const path of paths) unique.set(pathKey(path), path);
+
+    let files = 0;
+    let occurrences = 0;
+    const changed = new Set<string>();
+
+    for (const path of unique.values()) {
+      const model = getModel(path);
+      let source: string;
+      try {
+        source = model ? model.getValue() : await api.readFile(path);
+      } catch (error) {
+        get().toast(`${path}: ${String(error)}`, "error");
+        continue;
+      }
+
+      const next = replaceAllOccurrences(
+        source,
+        query,
+        replacement,
+        caseSensitive
+      );
+      if (next.count === 0) continue;
+
+      try {
+        await api.writeFile(path, next.text);
+      } catch (error) {
+        get().toast(`${path}: ${String(error)}`, "error");
+        continue;
+      }
+
+      if (model) replaceModelContent(path, next.text);
+      changed.add(pathKey(path));
+      files += 1;
+      occurrences += next.count;
+      emit("file-saved", path);
+    }
+
+    if (files > 0) {
+      set((state) => ({
+        openFiles: state.openFiles.map((file) =>
+          changed.has(pathKey(file.path)) ? { ...file, dirty: false } : file
+        ),
+      }));
+      get().refreshTree();
+      void get().refreshGit();
+    }
+
+    return { files, occurrences };
+  },
+
   markDirty: (path) => {
     const file = get().openFiles.find(
       (item) => pathKey(item.path) === pathKey(path)
@@ -492,7 +682,10 @@ export const useStore = create<AppState>((set, get) => ({
     }));
   },
 
-  setActiveFile: (path) => set({ activeFile: path }),
+  setActiveFile: (path) => {
+    set({ activeFile: path });
+    persistSession(get());
+  },
   setCursor: (line, column) => set({ cursor: { line, column } }),
 
   setProblemsForFile: (path, problems) => {
@@ -553,7 +746,43 @@ export const useStore = create<AppState>((set, get) => ({
   closeDiff: () => set({ diff: null }),
   setSettingsOpen: (open) => set({ settingsOpen: open }),
   setNewProjectOpen: (open) => set({ newProjectOpen: open }),
-  setQuickOpenOpen: (open) => set({ quickOpenOpen: open }),
+  setQuickOpenOpen: (open) =>
+    set(
+      open
+        ? { quickOpenOpen: true, commandPaletteOpen: false }
+        : { quickOpenOpen: false }
+    ),
+  setCommandPaletteOpen: (open) =>
+    set(
+      open
+        ? { commandPaletteOpen: true, quickOpenOpen: false }
+        : { commandPaletteOpen: false }
+    ),
+
+  setEditorZoom: (zoom) => {
+    const clamped = Math.max(-10, Math.min(20, Math.round(zoom)));
+    try {
+      localStorage.setItem("zenide.editorZoom", String(clamped));
+    } catch {
+      // ignore storage errors
+    }
+    set({ editorZoom: clamped });
+  },
+
+  zoomEditor: (delta) => {
+    const base = get().config.editor.font_size;
+    const current = Math.max(8, Math.min(40, base + get().editorZoom));
+    const next = Math.max(8, Math.min(40, current + delta));
+    get().setEditorZoom(next - base);
+  },
+
+  revealInExplorer: (path, isDir = false) =>
+    set({
+      sidebarVisible: true,
+      sidebarView: "explorer",
+      currentFolder: isDir ? path : dirName(path),
+      revealRequest: { path, nonce: Date.now() + Math.random() },
+    }),
 
   toast: (message, kind = "info") => {
     const id = ++toastCounter;
@@ -775,6 +1004,7 @@ export const useStore = create<AppState>((set, get) => ({
     if (affected.length > 0) {
       emit("breakpoints-changed", breakpoints);
     }
+    persistSession(get());
   },
 
   handleDeletedPath: (path) => {
@@ -810,6 +1040,7 @@ export const useStore = create<AppState>((set, get) => ({
     if (breakpoints.length !== state.breakpoints.length) {
       emit("breakpoints-changed", breakpoints);
     }
+    persistSession(get());
   },
 
   setPendingReveal: (reveal) => set({ pendingReveal: reveal }),

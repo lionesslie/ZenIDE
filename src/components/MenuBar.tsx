@@ -3,11 +3,11 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import iconUrl from "../assets/icon.png";
 import { useStore } from "../store";
 import {
+  gitOperation,
   openConfigFile,
   openFolder,
   runAction,
 } from "../actions";
-import * as api from "../api";
 import {
   BugIcon,
   BuildIcon,
@@ -84,32 +84,6 @@ export function MenuBar() {
     }
   };
 
-  const gitOperation = async (
-    operation: "push" | "pull" | "init"
-  ): Promise<void> => {
-    const state = useStore.getState();
-    if (!state.workspace) return;
-    try {
-      if (operation === "push") {
-        const output = await api.gitPush(state.workspace);
-        state.toast(output.trim().split("\n").pop() || "Push completed.", "success");
-      } else if (operation === "pull") {
-        const output = await api.gitPull(state.workspace);
-        state.toast(output.trim().split("\n").pop() || "Pull completed.", "success");
-      } else {
-        await api.gitInit(state.workspace);
-        state.toast("Git repository initialized.", "success");
-      }
-      await Promise.all([
-        state.refreshGit(),
-        state.refreshBranches(),
-        state.refreshGitLog(),
-      ]);
-    } catch (error) {
-      state.toast(String(error), "error");
-    }
-  };
-
   const menus: { label: string; items: MenuItem[] }[] = [
     {
       label: "File",
@@ -129,15 +103,26 @@ export function MenuBar() {
     {
       label: "View",
       items: [
+        { label: "Command Palette…", action: "command_palette", shortcut: shortcut("command_palette") },
+        { label: "Go to Line…", action: "go_to_line", shortcut: shortcut("go_to_line") },
+        { label: "Go to Symbol…", action: "go_to_symbol", shortcut: shortcut("go_to_symbol") },
+        { separator: true },
         { label: "Explorer", onClick: () => useStore.getState().setSidebarView("explorer") },
         { label: "Search", action: "search", shortcut: shortcut("search") },
+        { label: "Replace in Project", action: "search_replace", shortcut: shortcut("search_replace") },
         { label: "Source Control", action: "git", shortcut: shortcut("git") },
         { label: "Debug", onClick: () => useStore.getState().setSidebarView("debug") },
         { label: "Python", action: "python_packages" },
         { separator: true },
         { label: "Terminal", action: "toggle_terminal", shortcut: shortcut("toggle_terminal") },
         { label: "Problems", action: "problems", shortcut: shortcut("problems") },
+        { label: "Toggle Sidebar", action: "toggle_sidebar", shortcut: shortcut("toggle_sidebar") },
         { label: "Toggle Right Panel", onClick: () => useStore.getState().toggleRightPanel() },
+        { label: "Zen Mode", action: "zen_mode", shortcut: shortcut("zen_mode") },
+        { separator: true },
+        { label: "Zoom In", action: "zoom_in", shortcut: shortcut("zoom_in") },
+        { label: "Zoom Out", action: "zoom_out", shortcut: shortcut("zoom_out") },
+        { label: "Reset Zoom", action: "zoom_reset", shortcut: shortcut("zoom_reset") },
       ],
     },
     {

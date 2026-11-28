@@ -1,19 +1,22 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as monaco from "monaco-editor";
 import { initVimMode, type VimMode } from "monaco-vim";
 import { useStore } from "../store";
 import { getModel, getModelPath, viewStates } from "../editor/models";
 import { setActiveEditor } from "../editor/editorService";
 import { lspManager } from "../lsp/LspManager";
-import { baseName, pathKey } from "../utils/path";
+import { baseName, pathKey, relativePath } from "../utils/path";
 import { runAction } from "../actions";
 import { CloseIcon, FileIcon, PlusIcon } from "./Icons";
 import { Welcome } from "./Welcome";
+import { Breadcrumbs } from "./Breadcrumbs";
 
 export function EditorArea() {
   const openFiles = useStore((state) => state.openFiles);
   const activeFile = useStore((state) => state.activeFile);
+  const workspace = useStore((state) => state.workspace);
   const editorConfig = useStore((state) => state.config.editor);
+  const editorZoom = useStore((state) => state.editorZoom);
   const animationsEnabled = useStore(
     (state) => state.config.ui.animations_enabled
   );
@@ -33,6 +36,12 @@ export function EditorArea() {
   const debugDecorations = useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
   const previousPath = useRef<string | null>(null);
   const outlineTimer = useRef<number | null>(null);
+  const autoSaveTimer = useRef<number | null>(null);
+  const [tabMenu, setTabMenu] = useState<{
+    x: number;
+    y: number;
+    path: string;
+  } | null>(null);
 
   const scheduleOutline = (path: string | null) => {
     if (outlineTimer.current) window.clearTimeout(outlineTimer.current);
@@ -60,27 +69,44 @@ export function EditorArea() {
       model: null,
       theme: "zen-dark",
       automaticLayout: true,
-      fontSize: config.font_size,
+      fontSize: Math.max(
+        8,
+        Math.min(40, config.font_size + useStore.getState().editorZoom)
+      ),
       fontFamily: `"${config.font_family.replace(/"/g, "")}", "Cascadia Code", Consolas, monospace`,
-      fontLigatures: true,
+      // Font ligature shaping forces a full repaint of visible lines on scroll.
+      fontLigatures: false,
       tabSize: config.tab_size,
       insertSpaces: true,
       wordWrap: config.word_wrap ? "on" : "off",
-      minimap: { enabled: config.minimap },
+      minimap: {
+        enabled: config.minimap,
+        renderCharacters: false,
+        maxColumn: 100,
+        showSlider: "mouseover",
+      },
       lineNumbers: config.line_numbers ? "on" : "off",
       glyphMargin: true,
       folding: true,
       renderWhitespace: "selection",
+      renderLineHighlightOnlyWhenFocus: true,
       scrollBeyondLastLine: false,
-      smoothScrolling: false,
-      cursorBlinking: animationsEnabled ? "blink" : "solid",
-      cursorSmoothCaretAnimation: "off",
+      smoothScrolling: config.smooth_scrolling,
+      mouseWheelScrollSensitivity: 1,
+      fastScrollSensitivity: 3,
+      cursorBlinking: animationsEnabled ? "smooth" : "solid",
+      cursorSmoothCaretAnimation: animationsEnabled ? "on" : "off",
       bracketPairColorization: { enabled: true },
       guides: { bracketPairs: true, indentation: true },
       padding: { top: 8 },
       fixedOverflowWidgets: true,
       mouseWheelZoom: true,
       stickyScroll: { enabled: false },
+      scrollbar: {
+        verticalScrollbarSize: 10,
+        horizontalScrollbarSize: 10,
+        useShadows: false,
+      },
     });
 
     editorRef.current = editor;
@@ -95,6 +121,18 @@ export function EditorArea() {
       useStore.getState().markDirty(path);
       lspManager.didChange(path);
       scheduleOutline(path);
+      if (useStore.getState().config.editor.auto_save) {
+        if (autoSaveTimer.current !== null) {
+          window.clearTimeout(autoSaveTimer.current);
+        }
+        autoSaveTimer.current = window.setTimeout(() => {
+          autoSaveTimer.current = null;
+          const state = useStore.getState();
+          if (state.config.editor.auto_save) {
+            void state.saveFile(path);
+          }
+        }, 900);
+      }
     });
 
     editor.onDidChangeCursorPosition((event) => {
@@ -147,6 +185,9 @@ export function EditorArea() {
 
     return () => {
       if (outlineTimer.current) window.clearTimeout(outlineTimer.current);
+      if (autoSaveTimer.current !== null) {
+        window.clearTimeout(autoSaveTimer.current);
+      }
       vimRef.current?.dispose();
       vimRef.current = null;
       setActiveEditor(null);
@@ -185,17 +226,31 @@ export function EditorArea() {
     const editor = editorRef.current;
     if (!editor) return;
     editor.updateOptions({
-      fontSize: editorConfig.font_size,
+      fontSize: Math.max(8, Math.min(40, editorConfig.font_size + editorZoom)),
       fontFamily: `"${editorConfig.font_family.replace(/"/g, "")}", "Cascadia Code", Consolas, monospace`,
+      fontLigatures: false,
       tabSize: editorConfig.tab_size,
       wordWrap: editorConfig.word_wrap ? "on" : "off",
-      minimap: { enabled: editorConfig.minimap },
+      minimap: {
+        enabled: editorConfig.minimap,
+        renderCharacters: false,
+        maxColumn: 100,
+        showSlider: "mouseover",
+      },
       lineNumbers: editorConfig.line_numbers ? "on" : "off",
-      smoothScrolling: false,
-      cursorBlinking: animationsEnabled ? "blink" : "solid",
-      cursorSmoothCaretAnimation: "off",
+      renderLineHighlightOnlyWhenFocus: true,
+      smoothScrolling: editorConfig.smooth_scrolling,
+      mouseWheelScrollSensitivity: 1,
+      fastScrollSensitivity: 3,
+      cursorBlinking: animationsEnabled ? "smooth" : "solid",
+      cursorSmoothCaretAnimation: animationsEnabled ? "on" : "off",
+      scrollbar: {
+        verticalScrollbarSize: 10,
+        horizontalScrollbarSize: 10,
+        useShadows: false,
+      },
     });
-  }, [editorConfig, animationsEnabled]);
+  }, [editorConfig, animationsEnabled, editorZoom]);
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -283,6 +338,56 @@ export function EditorArea() {
     useStore.getState().clearPendingReveal();
   }, [pendingReveal, activeFile]);
 
+  useEffect(() => {
+    if (!tabMenu) return;
+    const close = (event: Event) => {
+      if (
+        event.type === "mousedown" &&
+        (event.target as HTMLElement | null)?.closest(".context-menu")
+      ) {
+        return;
+      }
+      setTabMenu(null);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("blur", close);
+    };
+  }, [tabMenu]);
+
+  const closeTabMenu = () => setTabMenu(null);
+
+  const closeOtherTabs = async (path: string) => {
+    closeTabMenu();
+    const files = useStore
+      .getState()
+      .openFiles.filter((file) => pathKey(file.path) !== pathKey(path));
+    for (const file of files) {
+      await useStore.getState().closeFile(file.path);
+    }
+  };
+
+  const closeAllTabs = async () => {
+    closeTabMenu();
+    const files = [...useStore.getState().openFiles];
+    for (const file of files) {
+      await useStore.getState().closeFile(file.path);
+    }
+  };
+
+  const copyTabPath = async (path: string, relative: boolean) => {
+    closeTabMenu();
+    const text = relative && workspace ? relativePath(workspace, path) : path;
+    try {
+      await navigator.clipboard.writeText(text);
+      useStore.getState().toast("Path copied.", "success");
+    } catch {
+      useStore.getState().toast("Clipboard is unavailable.", "error");
+    }
+  };
+
   return (
     <div className="editor-area">
       <div className="tabbar">
@@ -297,6 +402,16 @@ export function EditorArea() {
               }`}
               title={file.path}
               onClick={() => useStore.getState().setActiveFile(file.path)}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                useStore.getState().setActiveFile(file.path);
+                setTabMenu({
+                  x: Math.min(event.clientX, window.innerWidth - 240),
+                  y: Math.min(event.clientY, window.innerHeight - 300),
+                  path: file.path,
+                });
+              }}
               onAuxClick={(event) => {
                 if (event.button === 1) {
                   void useStore.getState().closeFile(file.path);
@@ -329,6 +444,71 @@ export function EditorArea() {
           <PlusIcon size={13} />
         </button>
       </div>
+      {tabMenu && (
+        <div
+          className="context-menu tab-context-menu"
+          style={{ left: tabMenu.x, top: tabMenu.y }}
+          onMouseDown={(event) => event.stopPropagation()}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+        >
+          <button
+            className="menu-item"
+            onClick={() => {
+              const path = tabMenu.path;
+              closeTabMenu();
+              void useStore.getState().saveFile(path);
+            }}
+          >
+            <span>Save</span>
+          </button>
+          <button
+            className="menu-item"
+            onClick={() => {
+              const path = tabMenu.path;
+              closeTabMenu();
+              void useStore.getState().closeFile(path);
+            }}
+          >
+            <span>Close</span>
+          </button>
+          <button
+            className="menu-item"
+            onClick={() => void closeOtherTabs(tabMenu.path)}
+          >
+            <span>Close Others</span>
+          </button>
+          <button className="menu-item" onClick={() => void closeAllTabs()}>
+            <span>Close All</span>
+          </button>
+          <div className="menu-separator" />
+          <button
+            className="menu-item"
+            onClick={() => void copyTabPath(tabMenu.path, false)}
+          >
+            <span>Copy Path</span>
+          </button>
+          <button
+            className="menu-item"
+            onClick={() => void copyTabPath(tabMenu.path, true)}
+          >
+            <span>Copy Relative Path</span>
+          </button>
+          <button
+            className="menu-item"
+            onClick={() => {
+              const path = tabMenu.path;
+              closeTabMenu();
+              useStore.getState().revealInExplorer(path);
+            }}
+          >
+            <span>Reveal in Explorer</span>
+          </button>
+        </div>
+      )}
+      <Breadcrumbs />
       <div className="editor-body">
         <div
           ref={containerRef}

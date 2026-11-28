@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as api from "../api";
+import { on } from "../bus";
 import { useStore } from "../store";
 import { relativePath } from "../utils/path";
 import type { SearchMatch } from "../types";
-import { SearchIcon } from "./Icons";
+import { ChevronRightIcon, PencilIcon, SearchIcon } from "./Icons";
 
 export function SearchPanel() {
   const workspace = useStore((state) => state.workspace);
@@ -13,6 +14,17 @@ export function SearchPanel() {
   const [results, setResults] = useState<SearchMatch[]>([]);
   const [busy, setBusy] = useState(false);
   const [searched, setSearched] = useState(false);
+  const [replaceVisible, setReplaceVisible] = useState(false);
+  const [replacement, setReplacement] = useState("");
+  const [replacing, setReplacing] = useState(false);
+
+  useEffect(
+    () =>
+      on("show-search-replace", () => {
+        setReplaceVisible(true);
+      }),
+    []
+  );
 
   const groups = useMemo(() => {
     const map = new Map<string, SearchMatch[]>();
@@ -44,6 +56,38 @@ export function SearchPanel() {
       useStore.getState().toast(String(error), "error");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const runReplaceAll = async () => {
+    if (!workspace || !query.trim() || results.length === 0) return;
+    const paths = [...new Set(results.map((match) => match.path))];
+    const confirmed = window.confirm(
+      `Replace all matches of "${query.trim()}" in ${paths.length} file(s)?`
+    );
+    if (!confirmed) return;
+
+    setReplacing(true);
+    try {
+      const summary = await useStore
+        .getState()
+        .replaceAcrossFiles(
+          paths,
+          query.trim(),
+          replacement,
+          caseSensitive
+        );
+      useStore
+        .getState()
+        .toast(
+          `${summary.occurrences} occurrence(s) replaced in ${summary.files} file(s).`,
+          "info"
+        );
+      if (summary.files > 0) await runSearch();
+    } catch (error) {
+      useStore.getState().toast(String(error), "error");
+    } finally {
+      setReplacing(false);
     }
   };
 
@@ -82,10 +126,42 @@ export function SearchPanel() {
             />
             Case sensitive
           </label>
-          <button className="small-button" type="submit" disabled={busy}>
-            {busy ? "Searching…" : "Search"}
-          </button>
+          <div className="search-actions">
+            <button
+              className="small-button search-toggle"
+              type="button"
+              onClick={() => setReplaceVisible((visible) => !visible)}
+              title="Toggle replace"
+            >
+              <ChevronRightIcon
+                size={12}
+                className={replaceVisible ? "icon-open" : undefined}
+              />
+              Replace
+            </button>
+            <button className="small-button" type="submit" disabled={busy}>
+              {busy ? "Searching…" : "Search"}
+            </button>
+          </div>
         </div>
+        {replaceVisible && (
+          <div className="search-input-row replace-row">
+            <PencilIcon size={14} />
+            <input
+              placeholder="Replace with…"
+              value={replacement}
+              onChange={(event) => setReplacement(event.target.value)}
+            />
+            <button
+              className="small-button"
+              type="button"
+              disabled={!searched || results.length === 0 || replacing}
+              onClick={() => void runReplaceAll()}
+            >
+              {replacing ? "Replacing…" : "Replace All"}
+            </button>
+          </div>
+        )}
       </form>
       <div className="search-summary">
         {searched && !busy && (

@@ -25,6 +25,8 @@ export function StatusBar() {
   const problems = useStore((state) => state.problems);
   const lspStatus = useStore((state) => state.lspStatus);
   const vimMode = useStore((state) => state.config.editor.vim_mode);
+  const editorFontSize = useStore((state) => state.config.editor.font_size);
+  const editorZoom = useStore((state) => state.editorZoom);
   const bottomVisible = useStore((state) => state.bottomVisible);
   const debugActive = useStore((state) => state.debugActive);
   const debugPaused = useStore((state) => state.debugPaused);
@@ -89,6 +91,13 @@ export function StatusBar() {
             <span className="status-item">{eol}</span>
             <span className="status-item">UTF-8</span>
             <span className="status-item">{languageLabel(active?.language ?? "plaintext")}</span>
+            <button
+              className="status-item status-button"
+              title="Editor font size — click to reset zoom"
+              onClick={() => useStore.getState().setEditorZoom(0)}
+            >
+              {Math.max(8, Math.min(40, editorFontSize + editorZoom))}px
+            </button>
           </>
         )}
         {vimMode && <span className="status-item vim-indicator">VIM</span>}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as api from "../api";
 import { useStore } from "../store";
 import { createFileIn, createFolderIn, openFolder } from "../actions";
@@ -64,13 +64,18 @@ function TreeNode({
   const [expanded, setExpanded] = useState(false);
   const [children, setChildren] = useState<FileEntry[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const rowRef = useRef<HTMLDivElement>(null);
   const treeVersion = useStore((state) => state.treeVersion);
   const excludes = useStore((state) => state.config.explorer.exclude);
   const activeFile = useStore((state) => state.activeFile);
+  const revealRequest = useStore((state) => state.revealRequest);
   const isActive =
     !entry.is_dir &&
     activeFile !== null &&
     pathKey(activeFile) === pathKey(entry.path);
+  const isRevealed =
+    revealRequest !== null &&
+    pathKey(entry.path) === pathKey(revealRequest.path);
   const gitEntry = gitMap.get(pathKey(entry.path));
   const problems = problemMap.get(pathKey(entry.path));
 
@@ -91,6 +96,18 @@ function TreeNode({
       void loadChildren();
     }
   }, [expanded, treeVersion, excludes]);
+
+  useEffect(() => {
+    if (!revealRequest) return;
+    if (entry.is_dir && isSubPath(entry.path, revealRequest.path)) {
+      setExpanded(true);
+    }
+    if (pathKey(entry.path) === pathKey(revealRequest.path)) {
+      window.setTimeout(() => {
+        rowRef.current?.scrollIntoView({ block: "nearest" });
+      }, 60);
+    }
+  }, [revealRequest?.nonce]);
 
   const handleClick = () => {
     if (entry.is_dir) {
@@ -113,7 +130,10 @@ function TreeNode({
   return (
     <div>
       <div
-        className={`tree-row ${isActive ? "active" : ""}`}
+        ref={rowRef}
+        className={`tree-row ${isActive ? "active" : ""} ${
+          isRevealed ? "revealed" : ""
+        }`}
         style={{ paddingLeft: 8 + depth * 12 }}
         onClick={handleClick}
         onContextMenu={(event) => {

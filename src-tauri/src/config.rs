@@ -16,6 +16,8 @@ pub struct EditorConfig {
     pub word_wrap: bool,
     pub minimap: bool,
     pub line_numbers: bool,
+    pub auto_save: bool,
+    pub smooth_scrolling: bool,
 }
 
 impl Default for EditorConfig {
@@ -28,6 +30,8 @@ impl Default for EditorConfig {
             word_wrap: false,
             minimap: true,
             line_numbers: true,
+            auto_save: false,
+            smooth_scrolling: true,
         }
     }
 }
@@ -231,6 +235,7 @@ fn default_keybindings() -> HashMap<String, String> {
     map.insert("close_tab".into(), "Ctrl+W".into());
     map.insert("quick_open".into(), "Ctrl+P".into());
     map.insert("search".into(), "Ctrl+Shift+F".into());
+    map.insert("search_replace".into(), "Ctrl+Shift+H".into());
     map.insert("git".into(), "Ctrl+Shift+G".into());
     map.insert("problems".into(), "Ctrl+Shift+M".into());
     map.insert("toggle_terminal".into(), "Ctrl+`".into());
@@ -241,6 +246,14 @@ fn default_keybindings() -> HashMap<String, String> {
     map.insert("settings".into(), "Ctrl+,".into());
     map.insert("new_project".into(), "Ctrl+Shift+N".into());
     map.insert("reload_config".into(), "Ctrl+Alt+R".into());
+    map.insert("command_palette".into(), "Ctrl+Shift+P".into());
+    map.insert("go_to_line".into(), "Ctrl+G".into());
+    map.insert("go_to_symbol".into(), "Ctrl+Shift+O".into());
+    map.insert("zoom_in".into(), "Ctrl+=".into());
+    map.insert("zoom_out".into(), "Ctrl+-".into());
+    map.insert("zoom_reset".into(), "Ctrl+0".into());
+    map.insert("toggle_sidebar".into(), "Ctrl+B".into());
+    map.insert("zen_mode".into(), "Ctrl+Alt+Z".into());
     map
 }
 

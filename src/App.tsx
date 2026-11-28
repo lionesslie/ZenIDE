@@ -10,6 +10,7 @@ import { Toasts } from "./components/Toasts";
 import { SettingsModal } from "./components/SettingsModal";
 import { NewProjectModal } from "./components/NewProjectModal";
 import { QuickOpen } from "./components/QuickOpen";
+import { CommandPalette } from "./components/CommandPalette";
 import { DiffModal } from "./components/DiffModal";
 import * as api from "./api";
 import { on } from "./bus";
@@ -30,6 +31,7 @@ export default function App() {
   const settingsOpen = useStore((state) => state.settingsOpen);
   const newProjectOpen = useStore((state) => state.newProjectOpen);
   const quickOpenOpen = useStore((state) => state.quickOpenOpen);
+  const commandPaletteOpen = useStore((state) => state.commandPaletteOpen);
   const diff = useStore((state) => state.diff);
 
   useEffect(() => {
@@ -115,6 +117,7 @@ export default function App() {
         state.settingsOpen ||
         state.newProjectOpen ||
         state.quickOpenOpen ||
+        state.commandPaletteOpen ||
         state.diff
       ) {
         return;
@@ -177,6 +180,7 @@ export default function App() {
       {settingsOpen && <SettingsModal />}
       {newProjectOpen && <NewProjectModal />}
       {quickOpenOpen && <QuickOpen />}
+      {commandPaletteOpen && <CommandPalette />}
       {diff && <DiffModal />}
     </div>
   );

@@ -6,6 +6,8 @@ export interface EditorConfig {
   word_wrap: boolean;
   minimap: boolean;
   line_numbers: boolean;
+  auto_save: boolean;
+  smooth_scrolling: boolean;
 }
 
 export interface ThemeConfig {

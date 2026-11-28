@@ -409,6 +409,26 @@ export function SettingsModal() {
                   />
                   Line numbers
                 </label>
+                <label className="checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={draft.editor.smooth_scrolling}
+                    onChange={(event) =>
+                      updateEditor({ smooth_scrolling: event.target.checked })
+                    }
+                  />
+                  Yumuşak kaydırma
+                </label>
+                <label className="checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={draft.editor.auto_save}
+                    onChange={(event) =>
+                      updateEditor({ auto_save: event.target.checked })
+                    }
+                  />
+                  Auto save after 1 second
+                </label>
               </div>
             )}
 

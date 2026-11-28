@@ -6,6 +6,7 @@ export const defaultKeybindings: Record<string, string> = {
   close_tab: "Ctrl+W",
   quick_open: "Ctrl+P",
   search: "Ctrl+Shift+F",
+  search_replace: "Ctrl+Shift+H",
   git: "Ctrl+Shift+G",
   problems: "Ctrl+Shift+M",
   toggle_terminal: "Ctrl+`",
@@ -16,6 +17,14 @@ export const defaultKeybindings: Record<string, string> = {
   settings: "Ctrl+,",
   new_project: "Ctrl+Shift+N",
   reload_config: "Ctrl+Alt+R",
+  command_palette: "Ctrl+Shift+P",
+  go_to_line: "Ctrl+G",
+  go_to_symbol: "Ctrl+Shift+O",
+  zoom_in: "Ctrl+=",
+  zoom_out: "Ctrl+-",
+  zoom_reset: "Ctrl+0",
+  toggle_sidebar: "Ctrl+B",
+  zen_mode: "Ctrl+Alt+Z",
 };
 
 export const defaultConfig: ZenConfig = {
@@ -27,6 +36,8 @@ export const defaultConfig: ZenConfig = {
     word_wrap: false,
     minimap: true,
     line_numbers: true,
+    auto_save: false,
+    smooth_scrolling: true,
   },
   theme: {
     background: "#050505",
@@ -95,6 +106,7 @@ export const keybindingLabels: { action: string; label: string }[] = [
   { action: "close_tab", label: "Close Tab" },
   { action: "quick_open", label: "Quick Open File" },
   { action: "search", label: "Search in Project" },
+  { action: "search_replace", label: "Replace in Project" },
   { action: "git", label: "Source Control" },
   { action: "problems", label: "Problems Panel" },
   { action: "toggle_terminal", label: "Toggle Terminal" },
@@ -105,4 +117,12 @@ export const keybindingLabels: { action: string; label: string }[] = [
   { action: "settings", label: "Settings" },
   { action: "new_project", label: "New Project" },
   { action: "reload_config", label: "Reload Config" },
+  { action: "command_palette", label: "Command Palette" },
+  { action: "go_to_line", label: "Go to Line" },
+  { action: "go_to_symbol", label: "Go to Symbol" },
+  { action: "zoom_in", label: "Zoom In" },
+  { action: "zoom_out", label: "Zoom Out" },
+  { action: "zoom_reset", label: "Reset Zoom" },
+  { action: "toggle_sidebar", label: "Toggle Sidebar" },
+  { action: "zen_mode", label: "Zen Mode" },
 ];

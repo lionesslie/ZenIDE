@@ -1,6 +1,7 @@
 import * as api from "./api";
+import { emit } from "./bus";
 import { useStore } from "./store";
-import { formatActiveDocument } from "./editor/editorService";
+import { formatActiveDocument, goToLine, goToSymbol } from "./editor/editorService";
 import {
   buildProject,
   runProject,
@@ -71,6 +72,65 @@ export async function openConfigFile(): Promise<void> {
   await useStore.getState().openFile(configPath);
 }
 
+let zenSnapshot: {
+  sidebar: boolean;
+  bottom: boolean;
+  right: boolean;
+} | null = null;
+
+export function toggleZenMode(): void {
+  const state = useStore.getState();
+  if (zenSnapshot) {
+    state.setSidebarVisible(zenSnapshot.sidebar);
+    state.setBottomVisible(zenSnapshot.bottom);
+    state.setRightPanelVisible(zenSnapshot.right);
+    zenSnapshot = null;
+    state.toast("Zen mode off.", "info");
+    return;
+  }
+  zenSnapshot = {
+    sidebar: state.sidebarVisible,
+    bottom: state.bottomVisible,
+    right: state.rightPanelVisible,
+  };
+  state.setSidebarVisible(false);
+  state.setBottomVisible(false);
+  state.setRightPanelVisible(false);
+  state.toast("Zen mode on. Press Ctrl+Alt+Z to exit.", "info");
+}
+
+export async function gitOperation(
+  operation: "push" | "pull" | "init"
+): Promise<void> {
+  const state = useStore.getState();
+  if (!state.workspace) return;
+  try {
+    if (operation === "push") {
+      const output = await api.gitPush(state.workspace);
+      state.toast(
+        output.trim().split("\n").pop() || "Push completed.",
+        "success"
+      );
+    } else if (operation === "pull") {
+      const output = await api.gitPull(state.workspace);
+      state.toast(
+        output.trim().split("\n").pop() || "Pull completed.",
+        "success"
+      );
+    } else {
+      await api.gitInit(state.workspace);
+      state.toast("Git repository initialized.", "success");
+    }
+    await Promise.all([
+      state.refreshGit(),
+      state.refreshBranches(),
+      state.refreshGitLog(),
+    ]);
+  } catch (error) {
+    state.toast(String(error), "error");
+  }
+}
+
 export async function runAction(action: string): Promise<void> {
   const store = useStore.getState();
   switch (action) {
@@ -86,8 +146,37 @@ export async function runAction(action: string): Promise<void> {
     case "quick_open":
       store.setQuickOpenOpen(true);
       break;
+    case "command_palette":
+      store.setCommandPaletteOpen(true);
+      break;
+    case "go_to_line":
+      await goToLine();
+      break;
+    case "go_to_symbol":
+      await goToSymbol();
+      break;
+    case "zoom_in":
+      store.zoomEditor(1);
+      break;
+    case "zoom_out":
+      store.zoomEditor(-1);
+      break;
+    case "zoom_reset":
+      store.setEditorZoom(0);
+      break;
+    case "toggle_sidebar":
+      store.setSidebarVisible(!store.sidebarVisible);
+      break;
+    case "zen_mode":
+      toggleZenMode();
+      break;
     case "search":
       store.setSidebarView("search");
+      break;
+    case "search_replace":
+      store.setSidebarVisible(true);
+      store.setSidebarView("search");
+      window.setTimeout(() => emit("show-search-replace"), 0);
       break;
     case "git":
       store.setSidebarView("git");

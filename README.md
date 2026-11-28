@@ -5,11 +5,14 @@ Tauri v2 + React + Monaco based lightweight, cross-platform IDE.
 ## Özellikler
 
 - Monaco tabanlı editör: çoklu sekme, dirty-state, sözdizimi vurgulama, minimap, Vim modu (`monaco-vim`), breakpoint dekorasyonları, outline, formatlama.
+- Komut paleti (`Ctrl+Shift+P`), satıra/sembole gitme, kalıcı editör yakınlaştırma, otomatik kaydetme, yumuşak kaydırma ve çalışma alanı oturumu geri yükleme.
+- Sekme bağlam menüsü: kapat, diğerlerini kapat, tümünü kapat, yol kopyalama ve gezginde gösterme. Editör üstünde tıklanabilir breadcrumb çubuğu.
+- Zen modu (`Ctrl+Alt+Z`), kenar çubuğu/panel görünürlüğü ve odaklı düzen kısayolları.
 - LSP entegrasyonu: rust-analyzer, clangd, pylsp/pyright. Tanılama, tamamlama, hover, tanıma gitme, referanslar, yeniden adlandırma, kod eylemleri, belge/çalışma alanı sembolleri, formatlama.
 - DAP tabanlı debugger: lldb-dap (Rust/C++) ve debugpy (Python). Breakpoint, adım adım yürütme, çağrı yığını, değişkenler, watch, debug konsolu.
 - Entegre terminal: xterm.js + Rust PTY; sekme başına oturum, yeniden boyutlandırma, kalıcı oturumlar.
 - Dosya gezgini: oluşturma, yeniden adlandırma, silme, sürükle-bırak taşıma, hariç tutma listesi, git durum işaretleri, problem rozetleri.
-- Arama: dosya içeriğinde ve dosya adlarında arama.
+- Arama: dosya içeriğinde ve dosya adlarında arama; proje genelinde bul/değiştir (`Ctrl+Shift+H`), açık sekmeler dahil tüm eşleşmeleri günceller.
 - Git paneli: durum, stage/unstage, commit, diff, dal listesi/değiştirme, pull.
 - Görevler: build/run/test, çıktı paneli ve görev çıkış kodları.
 - Ayarlar: modal UI + `zenide.config.toml` üzerinden canlı (hot-reload) yapılandırma.
@@ -81,6 +84,7 @@ npm run build
 | Sekmeyi kapat | `Ctrl+W` |
 | Hızlı aç | `Ctrl+P` |
 | Metin arama | `Ctrl+Shift+F` |
+| Projede bul/değiştir | `Ctrl+Shift+H` |
 | Git paneli | `Ctrl+Shift+G` |
 | Problemler | `Ctrl+Shift+M` |
 | Terminal | `Ctrl+\`` |
@@ -91,6 +95,13 @@ npm run build
 | Ayarlar | `Ctrl+,` |
 | Yeni proje | `Ctrl+Shift+N` |
 | Config yeniden yükle | `Ctrl+Alt+R` |
+| Komut paleti | `Ctrl+Shift+P` |
+| Satıra git | `Ctrl+G` |
+| Sembole git | `Ctrl+Shift+O` |
+| Yakınlaştır / uzaklaştır | `Ctrl+=` / `Ctrl+-` |
+| Yakınlaştırmayı sıfırla | `Ctrl+0` |
+| Kenar çubuğunu aç/kapat | `Ctrl+B` |
+| Zen modu | `Ctrl+Alt+Z` |
 
 Kısayollar `zenide.config.toml` içindeki `[keybindings]` bölümünden değiştirilebilir.
 
@@ -115,6 +126,8 @@ vim_mode = false
 word_wrap = false
 minimap = true
 line_numbers = true
+auto_save = false            # 1 saniyelik duraklamadan sonra otomatik kaydet
+smooth_scrolling = true      # fare tekerleğiyle yumuşak kaydırma
 
 [theme]
 background = "#050505"
@@ -167,9 +180,14 @@ exclude = [".git", "node_modules", "target", "build", ".venv", "venv", "__pycach
 [keybindings]
 save = "Ctrl+S"
 quick_open = "Ctrl+P"
+command_palette = "Ctrl+Shift+P"
+go_to_line = "Ctrl+G"
+go_to_symbol = "Ctrl+Shift+O"
 toggle_terminal = "Ctrl+`"
 debug = "F5"
 ```
+
+Açık sekmeler ve aktif dosya çalışma alanı başına yerel depoda saklanır; ZenIDE yeniden açıldığında son oturum otomatik olarak geri yüklenir. Silinmiş dosyalar sessizce atlanır.
 
 ### Görünüm Notları
 
