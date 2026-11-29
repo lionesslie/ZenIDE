@@ -36,6 +36,7 @@ pub fn run() {
             fs_ops::create_file,
             fs_ops::create_dir,
             fs_ops::rename_path,
+            fs_ops::copy_path,
             fs_ops::delete_path,
             fs_ops::path_exists,
             fs_ops::home_dir,

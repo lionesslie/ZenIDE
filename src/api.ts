@@ -46,6 +46,8 @@ export const createFile = (path: string) => call<void>("create_file", { path });
 export const createDir = (path: string) => call<void>("create_dir", { path });
 export const renamePath = (from: string, to: string) =>
   call<void>("rename_path", { from, to });
+export const copyPath = (from: string, to: string) =>
+  call<void>("copy_path", { from, to });
 export const deletePath = (path: string) => call<void>("delete_path", { path });
 export const pathExists = (path: string) =>
   call<boolean>("path_exists", { path });

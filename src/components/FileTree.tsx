@@ -2,16 +2,26 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as api from "../api";
 import { useStore } from "../store";
 import { createFileIn, createFolderIn, openFolder } from "../actions";
-import { baseName, dirName, isSubPath, joinPath, pathKey, relativePath } from "../utils/path";
+import {
+  baseName,
+  dirName,
+  isSubPath,
+  joinPath,
+  pathKey,
+  relativePath,
+} from "../utils/path";
 import type { FileEntry, GitEntry } from "../types";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
+  CopyIcon,
+  DuplicateIcon,
   FileIcon,
   FolderIcon,
   FolderOpenIcon,
   NewFileIcon,
   NewFolderIcon,
+  PasteIcon,
   PencilIcon,
   TrashIcon,
 } from "./Icons";
@@ -32,6 +42,8 @@ interface TreeNodeProps {
   depth: number;
   gitMap: Map<string, GitEntry>;
   problemMap: Map<string, ProblemSummary>;
+  selectedPath: string | null;
+  onSelect: (entry: FileEntry) => void;
   onContextMenu: (event: React.MouseEvent, entry: FileEntry) => void;
   onMove: (source: string, targetDir: string) => Promise<void>;
 }
@@ -53,26 +65,68 @@ function gitClass(status: string): string {
   }
 }
 
+function sameEntries(a: FileEntry[], b: FileEntry[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (entry, index) =>
+        entry.path === b[index].path &&
+        entry.name === b[index].name &&
+        entry.is_dir === b[index].is_dir
+    )
+  );
+}
+
+function splitExtension(name: string): [string, string] {
+  const index = name.lastIndexOf(".");
+  if (index <= 0) return [name, ""];
+  return [name.slice(0, index), name.slice(index)];
+}
+
+async function uniqueCopyTarget(dir: string, source: string): Promise<string> {
+  const name = baseName(source);
+  const [stem, extension] = splitExtension(name);
+  for (let index = 1; index < 1000; index += 1) {
+    const suffix = index === 1 ? " copy" : ` copy ${index}`;
+    const candidate = joinPath(dir, `${stem}${suffix}${extension}`);
+    if (!(await api.pathExists(candidate))) return candidate;
+  }
+  throw new Error("Could not find an available copy name.");
+}
+
+let draggingExplorerPath: string | null = null;
+
+function isFileDrag(event: React.DragEvent): boolean {
+  return (
+    draggingExplorerPath !== null ||
+    Array.from(event.dataTransfer.types).includes("application/x-zen-file")
+  );
+}
+
 function TreeNode({
   entry,
   depth,
   gitMap,
   problemMap,
+  selectedPath,
+  onSelect,
   onContextMenu,
   onMove,
 }: TreeNodeProps) {
   const [expanded, setExpanded] = useState(false);
   const [children, setChildren] = useState<FileEntry[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
   const treeVersion = useStore((state) => state.treeVersion);
-  const excludes = useStore((state) => state.config.explorer.exclude);
   const activeFile = useStore((state) => state.activeFile);
   const revealRequest = useStore((state) => state.revealRequest);
   const isActive =
     !entry.is_dir &&
     activeFile !== null &&
     pathKey(activeFile) === pathKey(entry.path);
+  const isSelected =
+    selectedPath !== null && pathKey(selectedPath) === pathKey(entry.path);
   const isRevealed =
     revealRequest !== null &&
     pathKey(entry.path) === pathKey(revealRequest.path);
@@ -80,14 +134,17 @@ function TreeNode({
   const problems = problemMap.get(pathKey(entry.path));
 
   const loadChildren = async () => {
-    setLoading(true);
+    const showLoading = children === null;
+    if (showLoading) setLoading(true);
     try {
       const entries = await api.listDir(entry.path);
-      setChildren(entries.filter((item) => !excludes.includes(item.name)));
+      setChildren((previous) =>
+        previous && sameEntries(previous, entries) ? previous : entries
+      );
     } catch {
-      setChildren([]);
+      if (showLoading) setChildren([]);
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   };
 
@@ -95,7 +152,7 @@ function TreeNode({
     if (expanded) {
       void loadChildren();
     }
-  }, [expanded, treeVersion, excludes]);
+  }, [expanded, treeVersion]);
 
   useEffect(() => {
     if (!revealRequest) return;
@@ -110,6 +167,7 @@ function TreeNode({
   }, [revealRequest?.nonce]);
 
   const handleClick = () => {
+    onSelect(entry);
     if (entry.is_dir) {
       useStore.getState().setCurrentFolder(entry.path);
       setExpanded((value) => !value);
@@ -121,10 +179,13 @@ function TreeNode({
   const handleDrop = async (event: React.DragEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    const source = event.dataTransfer.getData("text/plain");
+    setDragOver(false);
+    const source = event.dataTransfer.getData("application/x-zen-file");
+    draggingExplorerPath = null;
     if (!source) return;
     const targetDir = entry.is_dir ? entry.path : dirName(entry.path);
     await onMove(source, targetDir);
+    if (entry.is_dir) setExpanded(true);
   };
 
   return (
@@ -132,24 +193,40 @@ function TreeNode({
       <div
         ref={rowRef}
         className={`tree-row ${isActive ? "active" : ""} ${
-          isRevealed ? "revealed" : ""
+          isSelected ? "selected" : ""
+        } ${isRevealed ? "revealed" : ""} ${
+          dragOver && entry.is_dir ? "drop-target" : ""
         }`}
         style={{ paddingLeft: 8 + depth * 12 }}
         onClick={handleClick}
         onContextMenu={(event) => {
           event.preventDefault();
           event.stopPropagation();
+          onSelect(entry);
           onContextMenu(event, entry);
         }}
         draggable
         onDragStart={(event) => {
-          event.dataTransfer.setData("text/plain", entry.path);
+          draggingExplorerPath = entry.path;
+          event.dataTransfer.setData("application/x-zen-file", entry.path);
           event.dataTransfer.effectAllowed = "move";
         }}
+        onDragEnd={() => {
+          draggingExplorerPath = null;
+          setDragOver(false);
+        }}
         onDragOver={(event) => {
-          if (entry.is_dir) {
-            event.preventDefault();
-            event.stopPropagation();
+          if (!isFileDrag(event)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          event.dataTransfer.dropEffect = "move";
+          if (entry.is_dir) setDragOver(true);
+        }}
+        onDragLeave={(event) => {
+          if (
+            !event.currentTarget.contains(event.relatedTarget as Node | null)
+          ) {
+            setDragOver(false);
           }
         }}
         onDrop={(event) => void handleDrop(event)}
@@ -172,7 +249,7 @@ function TreeNode({
               <FolderIcon size={14} />
             )
           ) : (
-            <FileIcon size={14} />
+            <FileIcon name={entry.name} size={14} />
           )}
         </span>
         <span className="tree-name">{entry.name}</span>
@@ -213,6 +290,8 @@ function TreeNode({
                 depth={depth + 1}
                 gitMap={gitMap}
                 problemMap={problemMap}
+                selectedPath={selectedPath}
+                onSelect={onSelect}
                 onContextMenu={onContextMenu}
                 onMove={onMove}
               />
@@ -235,12 +314,15 @@ export function FileTree() {
   const workspace = useStore((state) => state.workspace);
   const currentFolder = useStore((state) => state.currentFolder);
   const treeVersion = useStore((state) => state.treeVersion);
-  const excludes = useStore((state) => state.config.explorer.exclude);
   const git = useStore((state) => state.git);
   const problems = useStore((state) => state.problems);
+  const fileClipboard = useStore((state) => state.fileClipboard);
   const [entries, setEntries] = useState<FileEntry[]>([]);
   const [error, setError] = useState("");
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [selectedEntry, setSelectedEntry] = useState<FileEntry | null>(null);
+  const [rootDragOver, setRootDragOver] = useState(false);
+  const treeRef = useRef<HTMLDivElement>(null);
 
   const load = async () => {
     if (!workspace) {
@@ -249,7 +331,9 @@ export function FileTree() {
     }
     try {
       const items = await api.listDir(workspace);
-      setEntries(items.filter((item) => !excludes.includes(item.name)));
+      setEntries((previous) =>
+        sameEntries(previous, items) ? previous : items
+      );
       setError("");
     } catch (loadError) {
       setError(String(loadError));
@@ -259,7 +343,23 @@ export function FileTree() {
 
   useEffect(() => {
     void load();
-  }, [workspace, treeVersion, excludes]);
+  }, [workspace, treeVersion]);
+
+  useEffect(() => {
+    if (!workspace) return;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      useStore.getState().refreshTree();
+    };
+    const interval = window.setInterval(refresh, 2500);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [workspace]);
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -298,6 +398,63 @@ export function FileTree() {
   const refresh = () => {
     useStore.getState().refreshTree();
     void useStore.getState().refreshGit();
+  };
+
+  const copyEntry = (entry: FileEntry) => {
+    useStore.getState().setFileClipboard([entry.path]);
+    useStore
+      .getState()
+      .toast(`Copied "${entry.name}".`, "info");
+  };
+
+  const copyPathText = async (entry: FileEntry) => {
+    try {
+      await navigator.clipboard.writeText(entry.path);
+      useStore.getState().toast("Path copied.", "success");
+    } catch {
+      useStore.getState().toast("Clipboard is unavailable.", "error");
+    }
+  };
+
+  const copySourcesInto = async (sources: string[], targetDir: string) => {
+    if (sources.length === 0) return;
+    let copied = 0;
+    for (const source of sources) {
+      try {
+        if (!(await api.pathExists(source))) {
+          useStore.getState().toast(`Missing: ${source}`, "error");
+          continue;
+        }
+        if (isSubPath(source, targetDir)) {
+          useStore
+            .getState()
+            .toast("A folder cannot be copied into itself.", "error");
+          continue;
+        }
+        const target = await uniqueCopyTarget(targetDir, source);
+        await api.copyPath(source, target);
+        copied += 1;
+      } catch (copyError) {
+        useStore.getState().toast(String(copyError), "error");
+      }
+    }
+    if (copied > 0) {
+      refresh();
+      await useStore.getState().refreshProject();
+      useStore
+        .getState()
+        .toast(`${copied} item(s) pasted.`, "success");
+    }
+  };
+
+  const pasteInto = (targetDir: string) => {
+    const sources = useStore.getState().fileClipboard;
+    if (sources.length === 0) return;
+    void copySourcesInto(sources, targetDir);
+  };
+
+  const duplicateEntry = (entry: FileEntry) => {
+    void copySourcesInto([entry.path], dirName(entry.path));
   };
 
   const renameEntry = async (entry: FileEntry) => {
@@ -350,8 +507,8 @@ export function FileTree() {
   ) => {
     event.preventDefault();
     setContextMenu({
-      x: Math.min(event.clientX, window.innerWidth - 220),
-      y: Math.min(event.clientY, window.innerHeight - 220),
+      x: Math.min(event.clientX, window.innerWidth - 240),
+      y: Math.min(event.clientY, window.innerHeight - 360),
       entry,
     });
   };
@@ -373,17 +530,60 @@ export function FileTree() {
       : dirName(contextMenu.entry.path)
     : currentFolder ?? workspace;
 
+  const keyboardDir = selectedEntry
+    ? selectedEntry.is_dir
+      ? selectedEntry.path
+      : dirName(selectedEntry.path)
+    : currentFolder ?? workspace;
+
   return (
     <div
-      className="file-tree"
+      ref={treeRef}
+      className={`file-tree ${rootDragOver ? "drop-root" : ""}`}
+      tabIndex={0}
+      onClick={() => treeRef.current?.focus()}
+      onKeyDown={(event) => {
+        const mod = event.ctrlKey || event.metaKey;
+        if (mod && event.key.toLowerCase() === "c" && selectedEntry) {
+          event.preventDefault();
+          copyEntry(selectedEntry);
+          return;
+        }
+        if (mod && event.key.toLowerCase() === "v" && fileClipboard.length > 0) {
+          event.preventDefault();
+          pasteInto(keyboardDir);
+          return;
+        }
+        if (event.key === "F2" && selectedEntry) {
+          event.preventDefault();
+          void renameEntry(selectedEntry);
+          return;
+        }
+        if (event.key === "Delete" && selectedEntry) {
+          event.preventDefault();
+          void deleteEntry(selectedEntry);
+        }
+      }}
       onContextMenu={(event) => {
         event.stopPropagation();
         openContextMenu(event, null);
       }}
-      onDragOver={(event) => event.preventDefault()}
+      onDragOver={(event) => {
+        if (!isFileDrag(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        setRootDragOver(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setRootDragOver(false);
+        }
+      }}
       onDrop={(event) => {
         event.preventDefault();
-        const source = event.dataTransfer.getData("text/plain");
+        setRootDragOver(false);
+        const source = event.dataTransfer.getData("application/x-zen-file");
+        draggingExplorerPath = null;
         if (source) void moveEntry(source, workspace);
       }}
     >
@@ -395,6 +595,8 @@ export function FileTree() {
           depth={0}
           gitMap={gitMap}
           problemMap={problemMap}
+          selectedPath={selectedEntry?.path ?? null}
+          onSelect={setSelectedEntry}
           onContextMenu={openContextMenu}
           onMove={moveEntry}
         />
@@ -429,6 +631,51 @@ export function FileTree() {
             }}
           >
             <NewFolderIcon size={14} /> <span>New Folder</span>
+          </button>
+          {contextMenu.entry && (
+            <>
+              <div className="menu-separator" />
+              <button
+                className="menu-item"
+                onClick={() => {
+                  const entry = contextMenu.entry;
+                  setContextMenu(null);
+                  if (entry) copyEntry(entry);
+                }}
+              >
+                <CopyIcon size={14} /> <span>Copy</span>
+              </button>
+              <button
+                className="menu-item"
+                onClick={() => {
+                  const entry = contextMenu.entry;
+                  setContextMenu(null);
+                  if (entry) duplicateEntry(entry);
+                }}
+              >
+                <DuplicateIcon size={14} /> <span>Duplicate</span>
+              </button>
+              <button
+                className="menu-item"
+                onClick={() => {
+                  const entry = contextMenu.entry;
+                  setContextMenu(null);
+                  if (entry) void copyPathText(entry);
+                }}
+              >
+                <CopyIcon size={14} /> <span>Copy Path</span>
+              </button>
+            </>
+          )}
+          <button
+            className="menu-item"
+            disabled={fileClipboard.length === 0}
+            onClick={() => {
+              setContextMenu(null);
+              pasteInto(contextDir);
+            }}
+          >
+            <PasteIcon size={14} /> <span>Paste</span>
           </button>
           {contextMenu.entry && (
             <>

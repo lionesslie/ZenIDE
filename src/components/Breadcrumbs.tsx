@@ -29,11 +29,11 @@ export function Breadcrumbs() {
   const workspace = useStore((state) => state.workspace);
   const activeFile = useStore((state) => state.activeFile);
   const outline = useStore((state) => state.outline);
-  const cursor = useStore((state) => state.cursor);
+  const cursorLine = useStore((state) => state.cursor.line);
 
   const symbol = useMemo(
-    () => symbolAtLine(outline, cursor.line),
-    [outline, cursor.line]
+    () => symbolAtLine(outline, cursorLine),
+    [outline, cursorLine]
   );
 
   if (!activeFile) return null;

@@ -53,7 +53,7 @@ export const defaultConfig: ZenConfig = {
     right_panel_width: 300,
     show_right_panel: false,
     animations_enabled: true,
-    font_weight: 400,
+    font_weight: 450,
   },
   terminal: {
     shell: "",

@@ -79,7 +79,7 @@ impl Default for UiConfig {
             right_panel_width: 300,
             show_right_panel: false,
             animations_enabled: true,
-            font_weight: 400,
+            font_weight: 450,
         }
     }
 }
@@ -270,6 +270,9 @@ impl ZenConfig {
         self.ui.sidebar_width = self.ui.sidebar_width.clamp(180, 600);
         self.ui.bottom_panel_height = self.ui.bottom_panel_height.clamp(120, 800);
         self.ui.right_panel_width = self.ui.right_panel_width.clamp(200, 700);
+        if self.ui.font_weight == 400 {
+            self.ui.font_weight = 450;
+        }
         self.ui.font_weight = self.ui.font_weight.clamp(300, 800);
         self.explorer.font_size = self.explorer.font_size.clamp(10, 24);
         if self.build.cmake_build_dir.trim().is_empty() {

@@ -6,9 +6,9 @@ import { DebugPanel } from "./DebugPanel";
 import { PythonPanel } from "./PythonPanel";
 import {
   CloseIcon,
+  FolderOpenIcon,
   NewFileIcon,
   NewFolderIcon,
-  PlusIcon,
   RefreshIcon,
 } from "./Icons";
 import {
@@ -59,20 +59,6 @@ export function Sidebar() {
               >
                 <NewFolderIcon size={14} />
               </button>
-              <button
-                className="icon-button small"
-                title="Yeni Proje"
-                onClick={() => useStore.getState().setNewProjectOpen(true)}
-              >
-                <PlusIcon size={14} />
-              </button>
-              <button
-                className="icon-button small"
-                title="Yenile"
-                onClick={() => useStore.getState().refreshTree()}
-              >
-                <RefreshIcon size={14} />
-              </button>
             </>
           )}
           {view === "git" && (
@@ -110,7 +96,7 @@ export function Sidebar() {
             title="Open another folder"
             onClick={() => void openFolder()}
           >
-            …
+            <FolderOpenIcon size={14} />
           </button>
         </div>
       )}

@@ -37,11 +37,19 @@ export function EditorArea() {
   const previousPath = useRef<string | null>(null);
   const outlineTimer = useRef<number | null>(null);
   const autoSaveTimer = useRef<number | null>(null);
+  const cursorFrame = useRef<number | null>(null);
+  const cursorPosition = useRef<{ line: number; column: number } | null>(null);
   const [tabMenu, setTabMenu] = useState<{
     x: number;
     y: number;
     path: string;
   } | null>(null);
+  const [tabDrag, setTabDrag] = useState<{
+    source: string;
+    target: string;
+    position: "before" | "after";
+  } | null>(null);
+  const tabDragSource = useRef<string | null>(null);
 
   const scheduleOutline = (path: string | null) => {
     if (outlineTimer.current) window.clearTimeout(outlineTimer.current);
@@ -94,8 +102,12 @@ export function EditorArea() {
       smoothScrolling: config.smooth_scrolling,
       mouseWheelScrollSensitivity: 1,
       fastScrollSensitivity: 3,
-      cursorBlinking: animationsEnabled ? "smooth" : "solid",
-      cursorSmoothCaretAnimation: animationsEnabled ? "on" : "off",
+      cursorBlinking: animationsEnabled ? "blink" : "solid",
+      cursorSmoothCaretAnimation: "off",
+      selectionHighlight: false,
+      occurrencesHighlight: "off",
+      matchBrackets: "near",
+      hideCursorInOverviewRuler: true,
       bracketPairColorization: { enabled: true },
       guides: { bracketPairs: true, indentation: true },
       padding: { top: 8 },
@@ -136,9 +148,18 @@ export function EditorArea() {
     });
 
     editor.onDidChangeCursorPosition((event) => {
-      useStore
-        .getState()
-        .setCursor(event.position.lineNumber, event.position.column);
+      cursorPosition.current = {
+        line: event.position.lineNumber,
+        column: event.position.column,
+      };
+      if (cursorFrame.current !== null) return;
+      cursorFrame.current = window.requestAnimationFrame(() => {
+        cursorFrame.current = null;
+        const position = cursorPosition.current;
+        if (position) {
+          useStore.getState().setCursor(position.line, position.column);
+        }
+      });
     });
 
     editor.onMouseDown((event) => {
@@ -187,6 +208,10 @@ export function EditorArea() {
       if (outlineTimer.current) window.clearTimeout(outlineTimer.current);
       if (autoSaveTimer.current !== null) {
         window.clearTimeout(autoSaveTimer.current);
+      }
+      if (cursorFrame.current !== null) {
+        window.cancelAnimationFrame(cursorFrame.current);
+        cursorFrame.current = null;
       }
       vimRef.current?.dispose();
       vimRef.current = null;
@@ -242,8 +267,12 @@ export function EditorArea() {
       smoothScrolling: editorConfig.smooth_scrolling,
       mouseWheelScrollSensitivity: 1,
       fastScrollSensitivity: 3,
-      cursorBlinking: animationsEnabled ? "smooth" : "solid",
-      cursorSmoothCaretAnimation: animationsEnabled ? "on" : "off",
+      cursorBlinking: animationsEnabled ? "blink" : "solid",
+      cursorSmoothCaretAnimation: "off",
+      selectionHighlight: false,
+      occurrencesHighlight: "off",
+      matchBrackets: "near",
+      hideCursorInOverviewRuler: true,
       scrollbar: {
         verticalScrollbarSize: 10,
         horizontalScrollbarSize: 10,
@@ -399,8 +428,69 @@ export function EditorArea() {
                 activeFile && pathKey(activeFile) === pathKey(file.path)
                   ? "active"
                   : ""
+              } ${
+                tabDrag?.source === file.path ? "dragging" : ""
+              } ${
+                tabDrag &&
+                tabDrag.source !== file.path &&
+                tabDrag.target === file.path
+                  ? `drop-${tabDrag.position}`
+                  : ""
               }`}
               title={file.path}
+              draggable
+              onDragStart={(event) => {
+                tabDragSource.current = file.path;
+                event.dataTransfer.setData(
+                  "application/x-zen-tab",
+                  file.path
+                );
+                event.dataTransfer.effectAllowed = "move";
+                setTabDrag({
+                  source: file.path,
+                  target: file.path,
+                  position: "before",
+                });
+              }}
+              onDragOver={(event) => {
+                const source = tabDragSource.current;
+                if (!source) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                const rect = event.currentTarget.getBoundingClientRect();
+                const position: "before" | "after" =
+                  event.clientX < rect.left + rect.width / 2
+                    ? "before"
+                    : "after";
+                if (
+                  !tabDrag ||
+                  tabDrag.target !== file.path ||
+                  tabDrag.position !== position
+                ) {
+                  setTabDrag({ source, target: file.path, position });
+                }
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                const source =
+                  event.dataTransfer.getData("application/x-zen-tab") ||
+                  tabDragSource.current;
+                if (source) {
+                  useStore
+                    .getState()
+                    .moveOpenFile(
+                      source,
+                      file.path,
+                      tabDrag?.position ?? "before"
+                    );
+                }
+                tabDragSource.current = null;
+                setTabDrag(null);
+              }}
+              onDragEnd={() => {
+                tabDragSource.current = null;
+                setTabDrag(null);
+              }}
               onClick={() => useStore.getState().setActiveFile(file.path)}
               onContextMenu={(event) => {
                 event.preventDefault();
@@ -419,7 +509,7 @@ export function EditorArea() {
               }}
             >
               <span className="tab-icon">
-                <FileIcon size={12} />
+                <FileIcon name={file.path} size={12} />
               </span>
               <span className="tab-name">{baseName(file.path)}</span>
               {file.dirty && <span className="tab-dirty" />}

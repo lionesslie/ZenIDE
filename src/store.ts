@@ -181,6 +181,7 @@ interface AppState {
   recent: string[];
   openFiles: OpenFile[];
   activeFile: string | null;
+  fileClipboard: string[];
   problems: Problem[];
   outline: OutlineSymbol[];
   treeVersion: number;
@@ -241,6 +242,12 @@ interface AppState {
   ) => Promise<{ files: number; occurrences: number }>;
   markDirty: (path: string) => void;
   setActiveFile: (path: string) => void;
+  moveOpenFile: (
+    path: string,
+    targetPath: string,
+    position: "before" | "after"
+  ) => void;
+  setFileClipboard: (paths: string[]) => void;
   setCursor: (line: number, column: number) => void;
   setProblemsForFile: (path: string, problems: Problem[]) => void;
   clearProblemsForFile: (path: string) => void;
@@ -307,6 +314,7 @@ export const useStore = create<AppState>((set, get) => ({
   recent: [],
   openFiles: [],
   activeFile: null,
+  fileClipboard: [],
   problems: [],
   outline: [],
   treeVersion: 0,
@@ -420,6 +428,7 @@ export const useStore = create<AppState>((set, get) => ({
       project: null,
       openFiles: [],
       activeFile: null,
+      fileClipboard: [],
       problems: [],
       outline: [],
       git: null,
@@ -686,6 +695,26 @@ export const useStore = create<AppState>((set, get) => ({
     set({ activeFile: path });
     persistSession(get());
   },
+
+  moveOpenFile: (path, targetPath, position) => {
+    const state = get();
+    const fromIndex = state.openFiles.findIndex(
+      (file) => pathKey(file.path) === pathKey(path)
+    );
+    if (fromIndex < 0 || pathKey(path) === pathKey(targetPath)) return;
+    const files = [...state.openFiles];
+    const [moved] = files.splice(fromIndex, 1);
+    const targetIndex = files.findIndex(
+      (file) => pathKey(file.path) === pathKey(targetPath)
+    );
+    if (!moved || targetIndex < 0) return;
+    files.splice(position === "after" ? targetIndex + 1 : targetIndex, 0, moved);
+    set({ openFiles: files });
+    persistSession(get());
+  },
+
+  setFileClipboard: (paths) => set({ fileClipboard: paths }),
+
   setCursor: (line, column) => set({ cursor: { line, column } }),
 
   setProblemsForFile: (path, problems) => {
@@ -993,13 +1022,28 @@ export const useStore = create<AppState>((set, get) => ({
         ? { ...problem, path: newPath + problem.path.slice(oldPath.length) }
         : problem
     );
+    const currentFolder =
+      state.currentFolder && isSubPath(oldPath, state.currentFolder)
+        ? newPath + state.currentFolder.slice(oldPath.length)
+        : state.currentFolder;
+    const revealRequest =
+      state.revealRequest && isSubPath(oldPath, state.revealRequest.path)
+        ? {
+            ...state.revealRequest,
+            path:
+              newPath + state.revealRequest.path.slice(oldPath.length),
+          }
+        : state.revealRequest;
     set({
       openFiles: newOpenFiles,
       activeFile,
+      currentFolder,
+      revealRequest,
       breakpoints,
       problems,
       treeVersion: state.treeVersion + 1,
     });
+    persistSession(get());
     writeBreakpoints(state.workspace, breakpoints);
     if (affected.length > 0) {
       emit("breakpoints-changed", breakpoints);

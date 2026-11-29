@@ -29,6 +29,32 @@ let listenersPromise: Promise<void> | null = null;
 let nextId = 1;
 let currentActiveId: number | null = null;
 
+function terminalTheme(theme: { editor_background: string; text: string }) {
+  return {
+    background: theme.editor_background,
+    foreground: "#e8e8e8",
+    cursor: "#ffffff",
+    cursorAccent: theme.editor_background,
+    selectionBackground: "#ffffff33",
+    black: "#1b1b1b",
+    brightBlack: "#7a7e85",
+    red: "#ff6b68",
+    brightRed: "#ff8a87",
+    green: "#6aab73",
+    brightGreen: "#8fd19e",
+    yellow: "#d6bf55",
+    brightYellow: "#e8d27a",
+    blue: "#56a8f5",
+    brightBlue: "#7cc0ff",
+    magenta: "#c77dbb",
+    brightMagenta: "#dfa0d3",
+    cyan: "#2aacb8",
+    brightCyan: "#5fd0d8",
+    white: "#e8e8e8",
+    brightWhite: "#ffffff",
+  };
+}
+
 function decodeBase64(data: string): Uint8Array {
   const binary = atob(data);
   const bytes = new Uint8Array(binary.length);
@@ -122,31 +148,15 @@ export function TerminalPanel() {
     const term = new Terminal({
       fontFamily: `"${terminalConfig.font_family.replace(/"/g, "")}", "Cascadia Code", Consolas, monospace`,
       fontSize: terminalConfig.font_size,
+      fontWeight: "500",
+      fontWeightBold: "700",
+      lineHeight: 1.15,
+      minimumContrastRatio: 4.5,
       scrollback: terminalConfig.scrollback,
       cursorBlink: animationsEnabled,
+      cursorStyle: "bar",
       allowProposedApi: true,
-      theme: {
-        background: theme.editor_background,
-        foreground: theme.text,
-        cursor: "#ffffff",
-        selectionBackground: "#ffffff40",
-        black: "#0a0a0a",
-        brightBlack: "#5f5f5f",
-        red: "#d0d0d0",
-        brightRed: "#e6e6e6",
-        green: "#b0b0b0",
-        brightGreen: "#c8c8c8",
-        yellow: "#a0a0a0",
-        brightYellow: "#bdbdbd",
-        blue: "#c0c0c0",
-        brightBlue: "#d9d9d9",
-        magenta: "#9a9a9a",
-        brightMagenta: "#b5b5b5",
-        cyan: "#ababab",
-        brightCyan: "#cccccc",
-        white: "#f1f1f1",
-        brightWhite: "#ffffff",
-      },
+      theme: terminalTheme(theme),
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -281,9 +291,18 @@ export function TerminalPanel() {
     for (const session of terminalMap.values()) {
       session.term.options.fontSize = terminalConfig.font_size;
       session.term.options.fontFamily = `"${terminalConfig.font_family.replace(/"/g, "")}", "Cascadia Code", Consolas, monospace`;
+      session.term.options.fontWeight = "500";
+      session.term.options.fontWeightBold = "700";
+      session.term.options.lineHeight = 1.15;
       session.term.options.scrollback = terminalConfig.scrollback;
     }
   }, [terminalConfig]);
+
+  useEffect(() => {
+    for (const session of terminalMap.values()) {
+      session.term.options.theme = terminalTheme(theme);
+    }
+  }, [theme]);
 
   if (!api.isTauri) {
     return (

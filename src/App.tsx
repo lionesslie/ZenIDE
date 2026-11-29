@@ -50,6 +50,7 @@ export default function App() {
     const unlisteners: (() => void)[] = [];
     let cancelled = false;
     let fsRefreshTimer: number | undefined;
+    let fsGitTimer: number | undefined;
     void api
       .onEvent<ZenConfig>("config-changed", (config) => {
         useStore.getState().applyConfig(config);
@@ -62,10 +63,17 @@ export default function App() {
       .onEvent<{ path: string; root: string }>("fs-changed", () => {
         if (fsRefreshTimer !== undefined) window.clearTimeout(fsRefreshTimer);
         fsRefreshTimer = window.setTimeout(() => {
-          const state = useStore.getState();
-          state.refreshTree();
-          void state.refreshGit();
-        }, 150);
+          useStore.getState().refreshTree();
+        }, 120);
+        // Auto-save writes fire fs events continuously while typing. Running
+        // `git status` on every write makes the editor feel sluggish, so keep
+        // source-control refreshes on a slower, quiet debounce.
+        if (fsGitTimer !== undefined) window.clearTimeout(fsGitTimer);
+        fsGitTimer = window.setTimeout(() => {
+          if (document.visibilityState === "visible") {
+            void useStore.getState().refreshGit();
+          }
+        }, 1500);
       })
       .then((unlisten) => {
         if (cancelled) unlisten();
@@ -79,6 +87,7 @@ export default function App() {
     return () => {
       cancelled = true;
       if (fsRefreshTimer !== undefined) window.clearTimeout(fsRefreshTimer);
+      if (fsGitTimer !== undefined) window.clearTimeout(fsGitTimer);
       offClose();
       offSave();
       offWorkspace();

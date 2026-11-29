@@ -68,7 +68,9 @@ export function applyTheme(theme: ThemeConfig): void {
 
 export function applyUiSettings(ui: UiConfig, explorer: ExplorerConfig): void {
   const root = document.documentElement;
-  root.style.setProperty("--font-weight", String(ui.font_weight));
+  // A slightly heavier UI weight reads better on dark surfaces without
+  // looking bold or breaking text smoothing.
+  root.style.setProperty("--font-weight", String(Math.max(450, ui.font_weight)));
   root.style.setProperty("--explorer-font-size", `${explorer.font_size}px`);
   root.classList.toggle("no-animations", !ui.animations_enabled);
 }

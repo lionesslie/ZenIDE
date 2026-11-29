@@ -94,6 +94,41 @@ pub fn rename_path(from: String, to: String) -> Result<(), String> {
     fs::rename(&from, &to).map_err(|e| format!("Could not rename: {e}"))
 }
 
+fn copy_recursive(source: &Path, target: &Path) -> Result<(), String> {
+    let meta = fs::symlink_metadata(source)
+        .map_err(|e| format!("{} could not be read: {e}", source.display()))?;
+    if meta.file_type().is_symlink() {
+        return Err(format!(
+            "{} is a symbolic link and cannot be copied.",
+            source.display()
+        ));
+    }
+    if meta.is_dir() {
+        fs::create_dir_all(target).map_err(|e| format!("{}: {e}", target.display()))?;
+        let entries = fs::read_dir(source)
+            .map_err(|e| format!("{} could not be read: {e}", source.display()))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| e.to_string())?;
+            copy_recursive(&entry.path(), &target.join(entry.file_name()))?;
+        }
+        return Ok(());
+    }
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    fs::copy(source, target)
+        .map(|_| ())
+        .map_err(|e| format!("{} could not be copied: {e}", source.display()))
+}
+
+#[tauri::command]
+pub fn copy_path(from: String, to: String) -> Result<(), String> {
+    if Path::new(&to).exists() {
+        return Err("An item with the same name already exists at the destination.".into());
+    }
+    copy_recursive(Path::new(&from), Path::new(&to))
+}
+
 #[tauri::command]
 pub fn delete_path(path: String) -> Result<(), String> {
     let meta = fs::metadata(&path).map_err(|e| e.to_string())?;

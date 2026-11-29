@@ -6,17 +6,17 @@ Tauri v2 + React + Monaco based lightweight, cross-platform IDE.
 
 - Monaco tabanlı editör: çoklu sekme, dirty-state, sözdizimi vurgulama, minimap, Vim modu (`monaco-vim`), breakpoint dekorasyonları, outline, formatlama.
 - Komut paleti (`Ctrl+Shift+P`), satıra/sembole gitme, kalıcı editör yakınlaştırma, otomatik kaydetme, yumuşak kaydırma ve çalışma alanı oturumu geri yükleme.
-- Sekme bağlam menüsü: kapat, diğerlerini kapat, tümünü kapat, yol kopyalama ve gezginde gösterme. Editör üstünde tıklanabilir breadcrumb çubuğu.
+- Sürükle-bırak ile sıralanabilen sekmeler; sekme bağlam menüsü: kapat, diğerlerini kapat, tümünü kapat, yol kopyalama ve gezginde gösterme. Editör üstünde tıklanabilir breadcrumb çubuğu.
 - Zen modu (`Ctrl+Alt+Z`), kenar çubuğu/panel görünürlüğü ve odaklı düzen kısayolları.
 - LSP entegrasyonu: rust-analyzer, clangd, pylsp/pyright. Tanılama, tamamlama, hover, tanıma gitme, referanslar, yeniden adlandırma, kod eylemleri, belge/çalışma alanı sembolleri, formatlama.
 - DAP tabanlı debugger: lldb-dap (Rust/C++) ve debugpy (Python). Breakpoint, adım adım yürütme, çağrı yığını, değişkenler, watch, debug konsolu.
-- Entegre terminal: xterm.js + Rust PTY; sekme başına oturum, yeniden boyutlandırma, kalıcı oturumlar.
-- Dosya gezgini: oluşturma, yeniden adlandırma, silme, sürükle-bırak taşıma, hariç tutma listesi, git durum işaretleri, problem rozetleri.
+- Entegre terminal: xterm.js + Rust PTY; sekme başına oturum, yeniden boyutlandırma, kalıcı oturumlar, renkli ANSI paleti ve kompakt sekme rayı.
+- Dosya gezgini: tüm dosya/klasörleri gösterir, kendini sessizce yeniler; oluşturma, yeniden adlandırma, silme, kopyala/yapıştır/çoğalt, klasörden klasöre sürükle-bırak taşıma, git durum işaretleri ve problem rozetleri.
 - Arama: dosya içeriğinde ve dosya adlarında arama; proje genelinde bul/değiştir (`Ctrl+Shift+H`), açık sekmeler dahil tüm eşleşmeleri günceller.
 - Git paneli: durum, stage/unstage, commit, diff, dal listesi/değiştirme, pull.
 - Görevler: build/run/test, çıktı paneli ve görev çıkış kodları.
 - Ayarlar: modal UI + `zenide.config.toml` üzerinden canlı (hot-reload) yapılandırma.
-- Hızlı açma (Ctrl+P), tema, Türkçe arayüz, durum çubuğu, bildirimler.
+- Hızlı açma (Ctrl+P), tutarlı Lucide ikon seti, tema, Türkçe arayüz, durum çubuğu, bildirimler.
 
 ## Gereksinimler
 

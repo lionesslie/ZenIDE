@@ -31,7 +31,7 @@
   --success: #cfcfcf;
   --font-ui: "Inter", "Inter Variable", "SF Pro Text", system-ui, -apple-system,
     "Segoe UI", sans-serif;
-  --font-weight: 400;
+  --font-weight: 450;
   --explorer-font-size: 13px;
   --font-code: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas,
     monospace;
@@ -663,6 +663,7 @@ textarea {
 .file-tree {
   padding: 4px 6px 12px;
   min-height: 100%;
+  outline: none;
 }
 
 .tree-row {
@@ -684,6 +685,10 @@ textarea {
   background: var(--hover);
 }
 
+.tree-row.selected {
+  background: var(--accent-soft);
+}
+
 .tree-row.active {
   background: var(--active);
   box-shadow: inset 2px 0 0 var(--accent);
@@ -691,6 +696,16 @@ textarea {
 
 .tree-row.active .tree-icon {
   color: var(--accent);
+}
+
+.tree-row.drop-target {
+  background: var(--accent-soft);
+  outline: 1px dashed var(--accent-strong);
+  outline-offset: -1px;
+}
+
+.file-tree.drop-root {
+  background: var(--accent-soft);
 }
 
 .tree-chevron {
@@ -1440,6 +1455,30 @@ textarea {
   color: var(--text);
 }
 
+.tab.dragging {
+  opacity: 0.4;
+}
+
+.tab.drop-before::before,
+.tab.drop-after::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+}
+
+.tab.drop-before::before {
+  left: -2px;
+}
+
+.tab.drop-after::after {
+  right: -2px;
+}
+
 .tab.active {
   background: var(--surface-2-solid);
   border-color: var(--border);
@@ -1812,11 +1851,11 @@ textarea {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 2px;
-  width: 136px;
+  gap: 1px;
+  width: 112px;
   height: 100%;
   flex-shrink: 0;
-  padding: 5px 4px;
+  padding: 4px 3px;
   border-left: 1px solid var(--border);
   background: var(--surface);
   overflow-y: auto;
@@ -1832,12 +1871,12 @@ textarea {
 .terminal-tab {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   width: 100%;
-  padding: 4px 4px 4px 5px;
+  padding: 3px 3px 3px 4px;
   border-left: 2px solid transparent;
-  border-radius: 9px;
-  font-size: 11px;
+  border-radius: 7px;
+  font-size: 10.5px;
   color: var(--muted);
   cursor: pointer;
   white-space: nowrap;
@@ -1870,8 +1909,8 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   border-radius: 3px;
   color: var(--muted);
 }
@@ -1891,7 +1930,7 @@ textarea {
 
 .terminal-host {
   position: absolute;
-  inset: 4px 6px 4px 4px;
+  inset: 3px 5px 3px 3px;
 }
 
 .terminal-host .xterm {
