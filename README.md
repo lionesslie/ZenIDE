@@ -1,6 +1,6 @@
 # ZenIDE
 
-Tauri v2 + React + Monaco based lightweight, cross-platform IDE.
+Tauri v2 + Monaco based lightweight, cross-platform IDE.
 
 ## Özellikler
 
