@@ -43,7 +43,7 @@ sudo apt install libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev
 
 ## Kurulum ve Çalıştırma
 
-```powershell
+```terminal/powershell
 npm install
 npm run tauri dev
 ```
