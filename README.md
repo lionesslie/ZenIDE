@@ -23,10 +23,8 @@ Tauri v2 + Monaco based lightweight, cross-platform IDE.
 Linux için WebKitGTK bağımlılıkları gereklidir:
 ```bash
 # Arch
-
 sudo pacman -S webkit2gtk-4.1
 # Debian/Ubuntu
-
 sudo apt install libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev
 ```
 
