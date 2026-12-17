@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as api from "../api";
 import { on } from "../bus";
+import { recordFileOperation, undoFileOperation } from "../fileUndo";
 import { useStore } from "../store";
 import { createFileIn, createFolderIn, openFolder } from "../actions";
 import {
@@ -55,10 +56,18 @@ function InlineCreate({ request, depth, done }: { request: PendingCreate; depth:
     try {
       if (request.kind === "file") {
         await api.createFile(target);
+        recordFileOperation({ label: `Create ${value}`, undo: async () => {
+          await api.deletePath(target);
+          useStore.getState().handleDeletedPath(target);
+        } });
         await useStore.getState().openFile(target);
       } else {
         if (await api.pathExists(target)) throw new Error("A folder with that name already exists.");
         await api.createDir(target);
+        recordFileOperation({ label: `Create ${value}`, undo: async () => {
+          await api.deletePath(target);
+          useStore.getState().handleDeletedPath(target);
+        } });
       }
       useStore.getState().refreshTree();
       void useStore.getState().refreshGit();
@@ -85,7 +94,7 @@ interface TreeNodeProps {
   selectedPath: string | null;
   onSelect: (entry: FileEntry) => void;
   onContextMenu: (event: React.MouseEvent, entry: FileEntry) => void;
-  onMove: (source: string, targetDir: string) => Promise<void>;
+  onPointerStart: (event: React.PointerEvent, entry: FileEntry) => void;
   pendingCreate: PendingCreate | null;
   finishCreate: () => void;
 }
@@ -127,6 +136,8 @@ function splitExtension(name: string): [string, string] {
 
 async function uniqueCopyTarget(dir: string, source: string): Promise<string> {
   const name = baseName(source);
+  const original = joinPath(dir, name);
+  if (!(await api.pathExists(original))) return original;
   const [stem, extension] = splitExtension(name);
   for (let index = 1; index < 1000; index += 1) {
     const suffix = index === 1 ? " copy" : ` copy ${index}`;
@@ -134,15 +145,6 @@ async function uniqueCopyTarget(dir: string, source: string): Promise<string> {
     if (!(await api.pathExists(candidate))) return candidate;
   }
   throw new Error("Could not find an available copy name.");
-}
-
-let draggingExplorerPath: string | null = null;
-
-function isFileDrag(event: React.DragEvent): boolean {
-  return (
-    draggingExplorerPath !== null ||
-    Array.from(event.dataTransfer.types).includes("application/x-zen-file")
-  );
 }
 
 function TreeNode({
@@ -153,16 +155,14 @@ function TreeNode({
   selectedPath,
   onSelect,
   onContextMenu,
-  onMove,
+  onPointerStart,
   pendingCreate,
   finishCreate,
 }: TreeNodeProps) {
   const [expanded, setExpanded] = useState(false);
   const [children, setChildren] = useState<FileEntry[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [dragOver, setDragOver] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
-  const expandTimer = useRef<number | null>(null);
   const treeVersion = useStore((state) => state.treeVersion);
   const activeFile = useStore((state) => state.activeFile);
   const revealRequest = useStore((state) => state.revealRequest);
@@ -221,72 +221,33 @@ function TreeNode({
       useStore.getState().setCurrentFolder(entry.path);
       setExpanded((value) => !value);
     } else {
-      void useStore.getState().openFile(entry.path);
+      void useStore.getState().openFile(entry.path).then(
+        () => rowRef.current?.focus(),
+        () => rowRef.current?.focus()
+      );
     }
-  };
-
-  const handleDrop = async (event: React.DragEvent) => {
-    if (expandTimer.current !== null) window.clearTimeout(expandTimer.current);
-    event.preventDefault();
-    event.stopPropagation();
-    setDragOver(false);
-    const source = event.dataTransfer.getData("application/x-zen-file");
-    draggingExplorerPath = null;
-    if (!source) return;
-    const targetDir = entry.is_dir ? entry.path : dirName(entry.path);
-    await onMove(source, targetDir);
-    if (entry.is_dir) setExpanded(true);
   };
 
   return (
     <div>
       <div
         ref={rowRef}
+        tabIndex={-1}
         className={`tree-row ${isActive ? "active" : ""} ${
           isSelected ? "selected" : ""
-        } ${isRevealed ? "revealed" : ""} ${
-          dragOver && entry.is_dir ? "drop-target" : ""
-        }`}
+        } ${isRevealed ? "revealed" : ""}`}
+        data-explorer-path={entry.path}
+        data-explorer-dir={entry.is_dir ? "true" : "false"}
         style={{ paddingLeft: 8 + depth * 12 }}
         onClick={handleClick}
+        onPointerDown={(event) => onPointerStart(event, entry)}
         onContextMenu={(event) => {
           event.preventDefault();
           event.stopPropagation();
           onSelect(entry);
+          rowRef.current?.focus();
           onContextMenu(event, entry);
         }}
-        draggable
-        onDragStart={(event) => {
-          draggingExplorerPath = entry.path;
-          event.dataTransfer.setData("application/x-zen-file", entry.path);
-          event.dataTransfer.effectAllowed = "move";
-        }}
-        onDragEnd={() => {
-          if (expandTimer.current !== null) window.clearTimeout(expandTimer.current);
-          draggingExplorerPath = null;
-          setDragOver(false);
-        }}
-        onDragOver={(event) => {
-          if (!isFileDrag(event)) return;
-          event.preventDefault();
-          event.stopPropagation();
-          event.dataTransfer.dropEffect = "move";
-          if (entry.is_dir) {
-            setDragOver(true);
-            if (!expanded && expandTimer.current === null) {
-              expandTimer.current = window.setTimeout(() => { setExpanded(true); expandTimer.current = null; }, 600);
-            }
-          }
-        }}
-        onDragLeave={(event) => {
-          if (
-            !event.currentTarget.contains(event.relatedTarget as Node | null)
-          ) {
-            setDragOver(false);
-            if (expandTimer.current !== null) { window.clearTimeout(expandTimer.current); expandTimer.current = null; }
-          }
-        }}
-        onDrop={(event) => void handleDrop(event)}
         title={entry.path}
       >
         {entry.is_dir ? (
@@ -350,7 +311,7 @@ function TreeNode({
                 selectedPath={selectedPath}
                 onSelect={onSelect}
                 onContextMenu={onContextMenu}
-                onMove={onMove}
+                onPointerStart={onPointerStart}
                 pendingCreate={pendingCreate}
                 finishCreate={finishCreate}
               />
@@ -383,9 +344,18 @@ export function FileTree() {
   const [error, setError] = useState("");
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<FileEntry | null>(null);
-  const [rootDragOver, setRootDragOver] = useState(false);
   const [pendingCreate, setPendingCreate] = useState<PendingCreate | null>(null);
   const treeRef = useRef<HTMLDivElement>(null);
+  const dragGhost = useRef<HTMLDivElement | null>(null);
+  const pointerDragState = useRef<{
+    source: string;
+    startX: number;
+    startY: number;
+    active: boolean;
+    targetDir: string | null;
+    targetRow: HTMLElement | null;
+  } | null>(null);
+  const suppressClick = useRef(false);
 
   const load = async () => {
     if (!workspace) {
@@ -410,17 +380,17 @@ export function FileTree() {
 
   useEffect(() => on("create-entry", (request: PendingCreate) => setPendingCreate(request)), []);
 
+  useEffect(() => on("undo-file-operation", () => { void undoLastFileOperation(); }), []);
+
   useEffect(() => {
     if (!workspace) return;
     const refresh = () => {
       if (document.visibilityState !== "visible") return;
       useStore.getState().refreshTree();
     };
-    const interval = window.setInterval(refresh, 2500);
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
-      window.clearInterval(interval);
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
@@ -467,6 +437,7 @@ export function FileTree() {
 
   const copyEntry = (entry: FileEntry) => {
     useStore.getState().setFileClipboard([entry.path]);
+    window.setTimeout(() => treeRef.current?.focus(), 0);
     useStore
       .getState()
       .toast(`Copied "${entry.name}".`, "info");
@@ -498,6 +469,10 @@ export function FileTree() {
         }
         const target = await uniqueCopyTarget(targetDir, source);
         await api.copyPath(source, target);
+        recordFileOperation({ label: `Copy ${baseName(source)}`, undo: async () => {
+          await api.deletePath(target);
+          useStore.getState().handleDeletedPath(target);
+        } });
         copied += 1;
       } catch (copyError) {
         useStore.getState().toast(String(copyError), "error");
@@ -528,6 +503,13 @@ export function FileTree() {
     const target = joinPath(dirName(entry.path), name.trim());
     try {
       await api.renamePath(entry.path, target);
+      recordFileOperation({
+        label: `Rename ${entry.name}`,
+        undo: async () => {
+          await api.renamePath(target, entry.path);
+          useStore.getState().updatePaths(target, entry.path);
+        },
+      });
       useStore.getState().updatePaths(entry.path, target);
       refresh();
       await useStore.getState().refreshProject();
@@ -542,7 +524,13 @@ export function FileTree() {
     );
     if (!confirmed) return;
     try {
-      await api.deletePath(entry.path);
+      const stashed = await api.stashPath(entry.path);
+      recordFileOperation({
+        label: `Delete ${entry.name}`,
+        undo: async () => {
+          await api.restoreStashedPath(stashed, entry.path);
+        },
+      });
       useStore.getState().handleDeletedPath(entry.path);
       refresh();
       await useStore.getState().refreshProject();
@@ -558,6 +546,13 @@ export function FileTree() {
     const target = joinPath(targetDir, baseName(source));
     try {
       await api.renamePath(source, target);
+      recordFileOperation({
+        label: `Move ${baseName(source)}`,
+        undo: async () => {
+          await api.renamePath(target, source);
+          useStore.getState().updatePaths(target, source);
+        },
+      });
       useStore.getState().updatePaths(source, target);
       refresh();
       await useStore.getState().refreshProject();
@@ -565,6 +560,101 @@ export function FileTree() {
       useStore.getState().toast(String(moveError), "error");
     }
   };
+
+  const undoLastFileOperation = async () => {
+    try {
+      const label = await undoFileOperation();
+      if (!label) return;
+      refresh();
+      await useStore.getState().refreshProject();
+      useStore.getState().toast(`Undone: ${label}`, "success");
+    } catch (error) {
+      useStore.getState().toast(`Undo failed: ${error}`, "error");
+    }
+  };
+
+  const startPointerDrag = (event: React.PointerEvent, entry: FileEntry) => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    pointerDragState.current = {
+      source: entry.path,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+      targetDir: null,
+      targetRow: null,
+    };
+    const ghost = document.createElement("div");
+    ghost.className = "tree-drag-ghost";
+    ghost.textContent = `${entry.is_dir ? "📁" : "📄"} ${entry.name}`;
+    ghost.style.left = `${event.clientX + 14}px`;
+    ghost.style.top = `${event.clientY + 16}px`;
+    ghost.hidden = true;
+    document.body.appendChild(ghost);
+    dragGhost.current = ghost;
+  };
+
+  useEffect(() => {
+    const clearDrag = () => {
+      pointerDragState.current?.targetRow?.classList.remove("drop-target");
+      treeRef.current?.classList.remove("drop-root");
+      pointerDragState.current = null;
+      dragGhost.current?.remove();
+      dragGhost.current = null;
+    };
+    const pointerMove = (event: PointerEvent) => {
+      const drag = pointerDragState.current;
+      if (!drag) return;
+      if (!drag.active) {
+        if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5) return;
+        drag.active = true;
+      }
+      event.preventDefault();
+      if (dragGhost.current) {
+        dragGhost.current.hidden = false;
+        dragGhost.current.style.left = `${event.clientX + 14}px`;
+        dragGhost.current.style.top = `${event.clientY + 16}px`;
+      }
+      const hit = document.elementFromPoint(event.clientX, event.clientY);
+      const insideTree = hit && treeRef.current?.contains(hit);
+      const row = insideTree && hit instanceof Element
+        ? hit.closest<HTMLElement>(".tree-row[data-explorer-path]")
+        : null;
+      const path = row?.dataset.explorerPath;
+      const targetDir = path
+        ? row?.dataset.explorerDir === "true" ? path : dirName(path)
+        : insideTree ? workspace : null;
+      if (drag.targetRow !== row) {
+        drag.targetRow?.classList.remove("drop-target");
+        drag.targetRow = row?.dataset.explorerDir === "true" ? row : null;
+        drag.targetRow?.classList.add("drop-target");
+      }
+      drag.targetDir = targetDir ?? null;
+      treeRef.current?.classList.toggle("drop-root", !!insideTree && !row);
+    };
+    const pointerUp = (event: PointerEvent) => {
+      const drag = pointerDragState.current;
+      if (!drag) return;
+      if (drag.active) {
+        pointerMove(event);
+        const targetDir = drag.targetDir;
+        suppressClick.current = true;
+        window.setTimeout(() => { suppressClick.current = false; }, 0);
+        clearDrag();
+        if (targetDir) void moveEntry(drag.source, targetDir);
+      } else {
+        clearDrag();
+      }
+    };
+    document.addEventListener("pointermove", pointerMove);
+    document.addEventListener("pointerup", pointerUp);
+    document.addEventListener("pointercancel", clearDrag);
+    return () => {
+      document.removeEventListener("pointermove", pointerMove);
+      document.removeEventListener("pointerup", pointerUp);
+      document.removeEventListener("pointercancel", clearDrag);
+      clearDrag();
+    };
+  });
 
   const openContextMenu = (
     event: React.MouseEvent,
@@ -604,11 +694,23 @@ export function FileTree() {
   return (
     <div
       ref={treeRef}
-      className={`file-tree ${rootDragOver ? "drop-root" : ""}`}
+      className="file-tree"
       tabIndex={0}
+      onClickCapture={(event) => {
+        if (suppressClick.current) {
+          event.preventDefault();
+          event.stopPropagation();
+          suppressClick.current = false;
+        }
+      }}
       onClick={() => treeRef.current?.focus()}
       onKeyDown={(event) => {
         const mod = event.ctrlKey || event.metaKey;
+        if (mod && event.key.toLowerCase() === "z" && !event.shiftKey) {
+          event.preventDefault();
+          void undoLastFileOperation();
+          return;
+        }
         if (mod && event.key.toLowerCase() === "c" && selectedEntry) {
           event.preventDefault();
           copyEntry(selectedEntry);
@@ -633,24 +735,6 @@ export function FileTree() {
         event.stopPropagation();
         openContextMenu(event, null);
       }}
-      onDragOver={(event) => {
-        if (!isFileDrag(event)) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-        setRootDragOver(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          setRootDragOver(false);
-        }
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        setRootDragOver(false);
-        const source = event.dataTransfer.getData("application/x-zen-file");
-        draggingExplorerPath = null;
-        if (source) void moveEntry(source, workspace);
-      }}
     >
       {error && <div className="tree-error">{error}</div>}
       {pendingCreate && pathKey(pendingCreate.dir) === pathKey(workspace) &&
@@ -665,7 +749,7 @@ export function FileTree() {
           selectedPath={selectedEntry?.path ?? null}
           onSelect={setSelectedEntry}
           onContextMenu={openContextMenu}
-          onMove={moveEntry}
+          onPointerStart={startPointerDrag}
           pendingCreate={pendingCreate}
           finishCreate={() => setPendingCreate(null)}
         />
@@ -745,6 +829,9 @@ export function FileTree() {
             }}
           >
             <PasteIcon size={14} /> <span>Paste</span>
+          </button>
+          <button className="menu-item" onClick={() => { setContextMenu(null); void undoLastFileOperation(); }}>
+            Undo File Operation
           </button>
           {contextMenu.entry && (
             <>

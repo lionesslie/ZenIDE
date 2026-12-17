@@ -1,10 +1,10 @@
-use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher, event::ModifyKind};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 #[derive(Default)]
 pub struct WorkspaceWatchState {
@@ -15,6 +15,7 @@ pub struct WorkspaceWatchState {
 pub struct FsChanged {
     pub path: String,
     pub root: String,
+    pub structure_changed: bool,
 }
 
 fn is_ignored(path: &Path) -> bool {
@@ -49,6 +50,7 @@ fn listen(app: AppHandle, root: PathBuf, receiver: Receiver<notify::Result<Event
             if !is_relevant(&event) {
                 continue;
             }
+            let mut changed_structure = matches!(event.kind, EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_)));
             let path = event
                 .paths
                 .first()
@@ -56,13 +58,22 @@ fn listen(app: AppHandle, root: PathBuf, receiver: Receiver<notify::Result<Event
                 .unwrap_or_else(|| root_string.clone());
             // A single save usually produces several notify events. Coalesce them
             // so the explorer is refreshed once with the final state on disk.
-            while receiver.try_recv().is_ok() {}
+            while let Ok(next) = receiver.try_recv() {
+                if let Ok(next) = next {
+                    changed_structure |= is_relevant(&next) && matches!(next.kind,
+                        EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_)));
+                }
+            }
+            if changed_structure {
+                app.state::<crate::fs_ops::SearchIndexState>().invalidate();
+            }
             std::thread::sleep(Duration::from_millis(90));
             let _ = app.emit(
                 "fs-changed",
                 FsChanged {
                     path,
                     root: root_string.clone(),
+                    structure_changed: changed_structure,
                 },
             );
         }
@@ -75,6 +86,7 @@ pub fn watch_workspace(
     app: AppHandle,
     state: State<'_, WorkspaceWatchState>,
 ) -> Result<(), String> {
+    app.state::<crate::fs_ops::SearchIndexState>().invalidate();
     // Drop the previous watcher so only the active workspace is observed.
     if let Some(previous) = state.watcher.lock().unwrap().take() {
         drop(previous);

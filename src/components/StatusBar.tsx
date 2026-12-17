@@ -4,16 +4,8 @@ import { languageLabel } from "../utils/language";
 import {
   ErrorIcon,
   GitBranchIcon,
-  SettingsIcon,
-  TerminalIcon,
   WarningIcon,
 } from "./Icons";
-
-const lspLanguages: { id: string; label: string }[] = [
-  { id: "rust", label: "Rust" },
-  { id: "cpp", label: "C++" },
-  { id: "python", label: "Python" },
-];
 
 export function StatusBar() {
   const workspace = useStore((state) => state.workspace);
@@ -25,11 +17,9 @@ export function StatusBar() {
   const allProblems = useStore((state) => state.problems);
   const showDiagnostics = useStore((state) => state.config.ui.show_diagnostics);
   const problems = showDiagnostics ? allProblems : [];
-  const lspStatus = useStore((state) => state.lspStatus);
   const vimMode = useStore((state) => state.config.editor.vim_mode);
   const editorFontSize = useStore((state) => state.config.editor.font_size);
   const editorZoom = useStore((state) => state.editorZoom);
-  const bottomVisible = useStore((state) => state.bottomVisible);
   const debugActive = useStore((state) => state.debugActive);
   const debugPaused = useStore((state) => state.debugPaused);
 
@@ -65,19 +55,6 @@ export function StatusBar() {
             )}
           </button>
         )}
-        {lspLanguages.map((language) => {
-          const status = lspStatus[language.id] ?? "off";
-          return (
-            <span
-              key={language.id}
-              className={`status-item lsp-status lsp-${status}`}
-              title={`${language.label} language server: ${status === "off" ? "none" : status}`}
-            >
-              <span className={`lsp-dot ${status}`} />
-              {status === "off" ? "none" : language.label}
-            </span>
-          );
-        })}
         {debugActive && (
           <span className={`status-item debug-status ${debugPaused ? "paused" : "running"}`}>
             {debugPaused ? "Paused" : "Debugging"}
@@ -110,20 +87,6 @@ export function StatusBar() {
         >
           <ErrorIcon size={12} /> {errors}
           <WarningIcon size={12} /> {warnings}
-        </button>
-        <button
-          className={`status-item status-button ${bottomVisible ? "active" : ""}`}
-          title="Toggle terminal"
-          onClick={() => useStore.getState().toggleBottom("terminal")}
-        >
-          <TerminalIcon size={12} />
-        </button>
-        <button
-          className="status-item status-button"
-          title="Settings"
-          onClick={() => useStore.getState().setSettingsOpen(true)}
-        >
-          <SettingsIcon size={12} />
         </button>
       </div>
     </footer>

@@ -37,6 +37,7 @@ import {
   Play,
   Plus,
   RotateCw,
+  RotateCcw,
   Save,
   Search,
   Settings,
@@ -90,6 +91,7 @@ export const CloseIcon = icon(X);
 export const ChevronRightIcon = icon(ChevronRight);
 export const ChevronDownIcon = icon(ChevronDown);
 export const RefreshIcon = icon(RotateCw);
+export const UndoIcon = icon(RotateCcw);
 export const FolderIcon = icon(Folder);
 export const FolderOpenIcon = icon(FolderOpen);
 export const TrashIcon = icon(Trash2);

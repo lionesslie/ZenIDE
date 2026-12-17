@@ -136,8 +136,11 @@ class LspManager {
     const state = useStore.getState();
     const workspace = state.workspace;
     if (!workspace || this.stopping) return null;
-    const server = serverForLanguage(language, state.config, workspace);
-    if (!server) return null;
+    const server = await serverForLanguage(language, state.config, workspace);
+    if (!server) {
+      state.setLspStatus(language, "off");
+      return null;
+    }
 
     const client = new LspClient(language, workspace);
     state.setLspStatus(language, "starting");

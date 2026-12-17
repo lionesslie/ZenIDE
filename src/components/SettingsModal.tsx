@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { defaultConfig, keybindingLabels } from "../config";
 import { useStore } from "../store";
 import { openConfigFile } from "../actions";
+import * as api from "../api";
 import type { ZenConfig } from "../types";
 import { CloseIcon } from "./Icons";
 
@@ -97,8 +98,23 @@ function ColorField({
 export function SettingsModal() {
   const config = useStore((state) => state.config);
   const configPath = useStore((state) => state.configPath);
+  const workspace = useStore((state) => state.workspace);
   const [draft, setDraft] = useState<ZenConfig>(() => clone(config));
   const [section, setSection] = useState<Section>("general");
+  const [detectedServers, setDetectedServers] = useState<Record<string, string | null>>({});
+
+  const scanServers = async (settings: ZenConfig["lsp"]) => {
+    if (!workspace) return;
+    const languages = ["rust", "cpp", "python"];
+    const found = await Promise.all(languages.map((language) =>
+      api.discoverLanguageServer(language, workspace, settings).catch(() => null)
+    ));
+    setDetectedServers(Object.fromEntries(languages.map((language, index) => [language, found[index]])));
+  };
+
+  useEffect(() => {
+    if (section === "lsp") void scanServers(draft.lsp);
+  }, [section, workspace]);
 
   useEffect(() => {
     setDraft(clone(config));
@@ -540,9 +556,15 @@ export function SettingsModal() {
               <div className="settings-section">
                 <h3>Language Servers</h3>
                 <p className="settings-hint">
-                  Empty paths are resolved via PATH (rust-analyzer,
-                  clangd, pylsp / pyright-langserver).
+                  Installed servers are discovered in the workspace, Python virtual environments, and PATH. Nothing is downloaded automatically.
                 </p>
+                <button className="small-button" onClick={() => void scanServers(draft.lsp)}>Scan installed servers</button>
+                {(["rust", "cpp", "python"] as const).map((language) => (
+                  <div className="settings-row" key={language}>
+                    <label className="settings-label">{language === "cpp" ? "C++" : language === "rust" ? "Rust" : "Python"}</label>
+                    <span className="settings-hint">{detectedServers[language] ?? "No installed server found"}</span>
+                  </div>
+                ))}
                 <div className="settings-row">
                   <label className="settings-label">rust-analyzer path</label>
                   <input

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as api from "../api";
 import { useStore } from "../store";
 import { getModel } from "../editor/models";
@@ -33,9 +33,9 @@ function statusLabel(status: string): string {
     case "M":
       return "Modified";
     case "A":
-      return "Eklendi";
+      return "Added";
     case "D":
-      return "Silindi";
+      return "Deleted";
     case "R":
       return "Renamed";
     case "U":
@@ -54,6 +54,53 @@ export function GitPanel() {
   const loading = useStore((state) => state.gitLoading);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [githubUser, setGithubUser] = useState<string | null>(null);
+  const [token, setToken] = useState("");
+  const [remoteUrl, setRemoteUrl] = useState("");
+
+  useEffect(() => { void api.githubStatus().then(setGithubUser).catch(() => undefined); }, []);
+  useEffect(() => {
+    if (workspace && git?.is_repo) {
+      void api.gitRemoteUrl(workspace).then((url) => setRemoteUrl(url ?? "")).catch(() => undefined);
+    }
+  }, [workspace, git?.is_repo]);
+
+  const connectGithub = async () => {
+    if (!token.trim()) return;
+    setBusy(true);
+    try {
+      const username = await api.githubConnect(token.trim());
+      setGithubUser(username);
+      setToken("");
+      useStore.getState().toast(`Connected to GitHub as ${username}.`, "success");
+    } catch (error) { useStore.getState().toast(String(error), "error"); }
+    finally { setBusy(false); }
+  };
+
+  const saveRemote = async () => {
+    if (!workspace || !remoteUrl.trim()) return;
+    setBusy(true);
+    try {
+      const saved = await api.gitSetRemote(workspace, remoteUrl.trim());
+      setRemoteUrl(saved);
+      useStore.getState().toast("GitHub origin saved.", "success");
+    } catch (error) { useStore.getState().toast(String(error), "error"); }
+    finally { setBusy(false); }
+  };
+
+  const accountControls = <div className="git-account-box">
+    <div className="section-title">GITHUB ACCOUNT</div>
+    {githubUser ? <div className="git-account-row">
+      <span>Connected: {githubUser}</span>
+      <button className="small-button" onClick={() => { void api.githubDisconnect().then(() => setGithubUser(null)); }}>Disconnect</button>
+    </div> : <>
+      <input className="form-input" type="password" autoComplete="off" value={token}
+        placeholder="GitHub fine-grained access token" onChange={(event) => setToken(event.target.value)} />
+      <button className="small-button" disabled={busy || !token.trim()} onClick={() => void connectGithub()}>Connect GitHub</button>
+      <p className="settings-hint">Use a token with repository Contents read/write access. Kept in memory for this session only.</p>
+      <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Create a GitHub token</a>
+    </>}
+  </div>;
 
   if (!workspace) {
     return (
@@ -191,7 +238,9 @@ export function GitPanel() {
 
   if (!git || !git.is_repo) {
     return (
-      <div className="empty-panel">
+      <div className="git-panel">
+        {accountControls}
+        <div className="empty-panel">
         <ErrorIcon size={26} />
         <p>{git?.error ?? "This folder is not a git repository."}</p>
         <button className="primary-button" disabled={busy} onClick={() => void initRepo()}>
@@ -200,12 +249,20 @@ export function GitPanel() {
         <button className="small-button" disabled={loading} onClick={() => void refreshAll()}>
           Refresh
         </button>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="git-panel">
+      {accountControls}
+      <div className="git-remote-box">
+        <div className="section-title">GITHUB REPOSITORY</div>
+        <input className="form-input" value={remoteUrl} placeholder="https://github.com/owner/repo.git"
+          onChange={(event) => setRemoteUrl(event.target.value)} />
+        <button className="small-button" disabled={busy || !remoteUrl.trim()} onClick={() => void saveRemote()}>Save origin</button>
+      </div>
       <div className="git-branch-row">
         <GitBranchIcon size={14} />
         <select
@@ -236,10 +293,10 @@ export function GitPanel() {
         </button>
       </div>
       <div className="git-sync-row">
-        <button className="small-button" disabled={busy} onClick={() => void pull()}>
+        <button className="small-button" disabled={busy || !githubUser || !remoteUrl.startsWith("https://github.com/")} onClick={() => void pull()}>
           Pull
         </button>
-        <button className="small-button" disabled={busy} onClick={() => void push()}>
+        <button className="small-button" disabled={busy || !githubUser || !remoteUrl.startsWith("https://github.com/")} onClick={() => void push()}>
           Push
         </button>
         <span className="git-sync-info">
@@ -261,7 +318,7 @@ export function GitPanel() {
               {entry.status === "?" ? "U" : entry.status}
             </span>
             <span className="git-path">{entry.path}</span>
-            {entry.staged && <span className="git-staged" title="Sahnelendi">S</span>}
+            {entry.staged && <span className="git-staged" title="Staged">S</span>}
           </div>
         ))}
       </div>

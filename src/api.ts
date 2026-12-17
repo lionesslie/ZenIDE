@@ -59,6 +59,9 @@ export const renamePath = (from: string, to: string) =>
 export const copyPath = (from: string, to: string) =>
   call<void>("copy_path", { from, to });
 export const deletePath = (path: string) => call<void>("delete_path", { path });
+export const stashPath = (path: string) => call<string>("stash_path", { path });
+export const restoreStashedPath = (stashed: string, original: string) =>
+  call<void>("restore_stashed_path", { stashed, original });
 export const pathExists = (path: string) =>
   call<boolean>("path_exists", { path });
 export const watchWorkspace = (path: string) =>
@@ -82,6 +85,20 @@ export const searchInFiles = (
     caseSensitive,
     excludes,
   });
+
+export interface ReplaceBatchResult {
+  files: number;
+  occurrences: number;
+  changed: { path: string; content: string | null }[];
+  errors: { path: string; message: string }[];
+}
+
+export const replaceInFiles = (
+  paths: string[], query: string, replacement: string, caseSensitive: boolean,
+  overrides: { path: string; content: string }[]
+) => call<ReplaceBatchResult>("replace_in_files", {
+  paths, query, replacement, caseSensitive, overrides,
+});
 
 export const detectProject = (root: string) =>
   call<ProjectInfo>("detect_project", { root });
@@ -124,6 +141,8 @@ export const ptyKill = (id: number) => call<void>("pty_kill", { id });
 
 export const lspStart = (program: string, args: string[], cwd?: string | null) =>
   call<number>("lsp_start", { program, args, cwd });
+export const discoverLanguageServer = (language: string, root: string, config: ZenConfig["lsp"]) =>
+  call<string | null>("discover_language_server", { language, root, config });
 export const lspSend = (session: number, message: string) =>
   call<void>("lsp_send", { session, message });
 export const lspStop = (session: number) =>
@@ -155,6 +174,14 @@ export const gitCheckout = (root: string, branch: string) =>
 export const gitCreateBranch = (root: string, branch: string) =>
   call<string>("git_create_branch", { root, branch });
 export const gitInit = (root: string) => call<string>("git_init", { root });
+export const gitSetRemote = (root: string, url: string) =>
+  call<string>("git_set_remote", { root, url });
+export const gitRemoteUrl = (root: string) =>
+  call<string | null>("git_remote_url", { root });
+export const githubConnect = (token: string) =>
+  call<string>("github_connect", { token });
+export const githubStatus = () => call<string | null>("github_status");
+export const githubDisconnect = () => call<void>("github_disconnect");
 
 export async function openFolderDialog(): Promise<string | null> {
   const result = await open({

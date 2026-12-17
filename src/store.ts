@@ -10,6 +10,7 @@ import {
 import { applyEditorFont, applyTheme, applyUiSettings } from "./theme";
 import { emit } from "./bus";
 import { detectLanguage } from "./utils/language";
+import { clearFileOperationHistory } from "./fileUndo";
 import {
   baseName,
   dirName,
@@ -139,35 +140,6 @@ function readEditorZoom(): number {
 
 function cloneConfig(config: ZenConfig): ZenConfig {
   return JSON.parse(JSON.stringify(config)) as ZenConfig;
-}
-
-function replaceAllOccurrences(
-  text: string,
-  query: string,
-  replacement: string,
-  caseSensitive: boolean
-): { text: string; count: number } {
-  if (!query) return { text, count: 0 };
-  const needle = caseSensitive ? query : query.toLowerCase();
-  let result = "";
-  let from = 0;
-  let count = 0;
-  while (from <= text.length - query.length) {
-    let found = -1;
-    for (let index = from; index <= text.length - query.length; index += 1) {
-      const candidate = text.slice(index, index + query.length);
-      if (caseSensitive ? candidate === needle : candidate.toLowerCase() === needle) {
-        found = index;
-        break;
-      }
-    }
-    if (found < 0) break;
-    result += text.slice(from, found) + replacement;
-    count += 1;
-    from = found + query.length;
-  }
-  result += text.slice(from);
-  return { text: result, count };
 }
 
 interface AppState {
@@ -418,6 +390,7 @@ export const useStore = create<AppState>((set, get) => ({
       await state.refreshProject();
       return;
     }
+    clearFileOperationHistory();
     for (const file of state.openFiles) {
       disposeModel(file.path);
       emit("file-closed", file.path);
@@ -632,54 +605,30 @@ export const useStore = create<AppState>((set, get) => ({
   replaceAcrossFiles: async (paths, query, replacement, caseSensitive) => {
     const unique = new Map<string, string>();
     for (const path of paths) unique.set(pathKey(path), path);
-
-    let files = 0;
-    let occurrences = 0;
-    const changed = new Set<string>();
-
-    for (const path of unique.values()) {
+    const overrides = [...unique.values()].flatMap((path) => {
       const model = getModel(path);
-      let source: string;
-      try {
-        source = model ? model.getValue() : await api.readFile(path);
-      } catch (error) {
-        get().toast(`${path}: ${String(error)}`, "error");
-        continue;
-      }
-
-      const next = replaceAllOccurrences(
-        source,
-        query,
-        replacement,
-        caseSensitive
-      );
-      if (next.count === 0) continue;
-
-      try {
-        await api.writeFile(path, next.text);
-      } catch (error) {
-        get().toast(`${path}: ${String(error)}`, "error");
-        continue;
-      }
-
-      if (model) replaceModelContent(path, next.text);
-      changed.add(pathKey(path));
-      files += 1;
-      occurrences += next.count;
-      emit("file-saved", path);
+      return model ? [{ path, content: model.getValue() }] : [];
+    });
+    const result = await api.replaceInFiles(
+      [...unique.values()], query, replacement, caseSensitive, overrides
+    );
+    for (const error of result.errors) {
+      get().toast(`${error.path}: ${error.message}`, "error");
     }
-
-    if (files > 0) {
+    const changed = new Set(result.changed.map((file) => pathKey(file.path)));
+    for (const file of result.changed) {
+      if (file.content !== null) replaceModelContent(file.path, file.content);
+      emit("file-saved", file.path);
+    }
+    if (result.files > 0) {
       set((state) => ({
         openFiles: state.openFiles.map((file) =>
           changed.has(pathKey(file.path)) ? { ...file, dirty: false } : file
         ),
       }));
-      get().refreshTree();
       void get().refreshGit();
     }
-
-    return { files, occurrences };
+    return { files: result.files, occurrences: result.occurrences };
   },
 
   markDirty: (path) => {
@@ -884,7 +833,7 @@ export const useStore = create<AppState>((set, get) => ({
   appendTaskOutput: (id, data) => {
     set((state) => ({
       tasks: state.tasks.map((task) =>
-        task.id === id ? { ...task, output: task.output + data } : task
+        task.id === id ? { ...task, output: (task.output + data).slice(-2_000_000) } : task
       ),
     }));
   },

@@ -1,18 +1,21 @@
 import type { ZenConfig } from "../types";
+import * as api from "../api";
 
 export interface ServerLaunch {
   command: string;
   args: string[];
 }
 
-export function serverForLanguage(
+export async function serverForLanguage(
   language: string,
   config: ZenConfig,
   root: string
-): ServerLaunch | null {
+): Promise<ServerLaunch | null> {
+  const command = await api.discoverLanguageServer(language, root, config.lsp);
+  if (!command) return null;
   if (language === "rust") {
     return {
-      command: config.lsp.rust_analyzer_path.trim() || "rust-analyzer",
+      command,
       args: [...config.lsp.rust_analyzer_args],
     };
   }
@@ -24,22 +27,21 @@ export function serverForLanguage(
     }
     args.push(...config.lsp.clangd_args);
     return {
-      command: config.lsp.clangd_path.trim() || "clangd",
+      command,
       args,
     };
   }
   if (language === "python") {
-    if (config.lsp.python_lsp === "pyright") {
+    if (command.toLowerCase().includes("pyright-langserver")) {
       return {
-        command: config.lsp.pyright_path.trim() || "pyright-langserver",
+        command,
         args: ["--stdio"],
       };
     }
     return {
-      command: config.lsp.pylsp_path.trim() || "pylsp",
+      command,
       args: [],
     };
   }
-  void root;
   return null;
 }

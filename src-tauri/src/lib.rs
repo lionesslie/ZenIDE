@@ -2,12 +2,14 @@ mod config;
 mod dap;
 mod discord;
 mod fs_ops;
-mod git;
+#[path = "git_native.rs"] mod git;
 mod lsp;
 mod process;
 mod projects;
 mod pty;
+mod replace;
 mod workspace;
+mod tool_discovery;
 
 use tauri::Manager;
 
@@ -22,6 +24,8 @@ pub fn run() {
         .manage(lsp::LspState::default())
         .manage(dap::DapState::default())
         .manage(discord::DiscordState::default())
+        .manage(git::GitHubAuthState::default())
+        .manage(fs_ops::SearchIndexState::default())
         .manage(workspace::WorkspaceWatchState::default())
         .setup(|app| {
             if let Err(err) = config::init(app.handle()) {
@@ -48,11 +52,14 @@ pub fn run() {
             fs_ops::rename_path,
             fs_ops::copy_path,
             fs_ops::delete_path,
+            fs_ops::stash_path,
+            fs_ops::restore_stashed_path,
             fs_ops::path_exists,
             fs_ops::home_dir,
             workspace::watch_workspace,
             fs_ops::search_files,
             fs_ops::search_in_files,
+            replace::replace_in_files,
             projects::detect_project,
             projects::create_project,
             projects::create_venv,
@@ -66,6 +73,7 @@ pub fn run() {
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,
+            tool_discovery::discover_language_server,
             dap::dap_start,
             dap::dap_send,
             dap::dap_stop,
@@ -80,6 +88,11 @@ pub fn run() {
             git::git_checkout,
             git::git_create_branch,
             git::git_init,
+            git::git_set_remote,
+            git::git_remote_url,
+            git::github_connect,
+            git::github_status,
+            git::github_disconnect,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ZenIDE");

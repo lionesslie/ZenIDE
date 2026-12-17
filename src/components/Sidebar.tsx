@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
 import { useStore } from "../store";
+import { emit, on } from "../bus";
+import { canUndoFileOperation } from "../fileUndo";
 import { FileTree } from "./FileTree";
 import { SearchPanel } from "./SearchPanel";
 import { GitPanel } from "./GitPanel";
@@ -10,6 +13,7 @@ import {
   NewFileIcon,
   NewFolderIcon,
   RefreshIcon,
+  UndoIcon,
 } from "./Icons";
 import {
   createFileIn,
@@ -26,6 +30,8 @@ const titles: Record<string, string> = {
 };
 
 export function Sidebar() {
+  const [canUndo, setCanUndo] = useState(canUndoFileOperation);
+  useEffect(() => on("file-undo-changed", setCanUndo), []);
   const view = useStore((state) => state.sidebarView);
   const workspace = useStore((state) => state.workspace);
   const currentFolder = useStore((state) => state.currentFolder);
@@ -39,6 +45,10 @@ export function Sidebar() {
         <div className="sidebar-actions">
           {view === "explorer" && (
             <>
+              <button className="icon-button small" title="Undo file operation (Ctrl+Z in Explorer)"
+                disabled={!canUndo} onClick={() => emit("undo-file-operation")}>
+                <UndoIcon size={14} />
+              </button>
               <button
                 className="icon-button small"
                   title="New file"

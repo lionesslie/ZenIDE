@@ -60,11 +60,13 @@ export default function App() {
         else unlisteners.push(unlisten);
       });
     void api
-      .onEvent<{ path: string; root: string }>("fs-changed", () => {
-        if (fsRefreshTimer !== undefined) window.clearTimeout(fsRefreshTimer);
-        fsRefreshTimer = window.setTimeout(() => {
-          useStore.getState().refreshTree();
-        }, 120);
+      .onEvent<{ path: string; root: string; structure_changed: boolean }>("fs-changed", (event) => {
+        if (event.structure_changed) {
+          if (fsRefreshTimer !== undefined) window.clearTimeout(fsRefreshTimer);
+          fsRefreshTimer = window.setTimeout(() => {
+            useStore.getState().refreshTree();
+          }, 120);
+        }
         // Auto-save writes fire fs events continuously while typing. Running
         // `git status` on every write makes the editor feel sluggish, so keep
         // source-control refreshes on a slower, quiet debounce.
@@ -179,13 +181,17 @@ export default function App() {
         return;
       }
       const file = state.openFiles.find((item) => item.path === state.activeFile);
-      const action = state.debugActive ? "Debugging" : state.tasks.some((task) => task.running)
-        ? "Running a task" : state.activeFile ? "Editing" : state.workspace ? "Exploring" : "Ready";
+      const runningTask = [...state.tasks].reverse().find((task) => task.running);
+      const action = state.debugPaused ? "Paused in debugger" : state.debugActive ? "Debugging"
+        : runningTask ? /test/i.test(runningTask.name) ? "Running tests" : /build|compile/i.test(runningTask.name) ? "Building" : "Running a task"
+        : state.activeFile ? "Editing" : state.workspace ? "Exploring a project" : "Ready";
       const details = state.activeFile && options.show_file
-        ? `${action} ${baseName(state.activeFile)}`
-        : action === "Editing" ? "Editing a file" : action === "Exploring" ? "Exploring a project" : action;
+        ? `${action}: ${baseName(state.activeFile)}`
+        : action === "Editing" ? "Editing a file" : action;
       const parts = [
-        options.show_language && file?.language && file.language !== "plaintext" ? file.language.toUpperCase() : "",
+        options.show_language && file?.language && file.language !== "plaintext"
+          ? file.language === "cpp" ? "C++" : file.language === "python" ? "Python" : file.language === "rust" ? "Rust" : file.language
+          : options.show_language && state.project?.kind ? state.project.kind.toUpperCase() : "",
         options.show_project && state.workspace ? baseName(state.workspace) : "",
       ].filter(Boolean);
       const activity: api.DiscordActivity = {
@@ -207,7 +213,8 @@ export default function App() {
     let previousState = useStore.getState();
     const unsubscribe = useStore.subscribe((state) => {
       if (state.ready !== previousState.ready || state.workspace !== previousState.workspace || state.activeFile !== previousState.activeFile ||
-          state.project !== previousState.project || state.debugActive !== previousState.debugActive ||
+           state.project !== previousState.project || state.debugActive !== previousState.debugActive ||
+           state.debugPaused !== previousState.debugPaused ||
           state.tasks !== previousState.tasks || state.config.discord !== previousState.config.discord) schedule();
       previousState = state;
     });

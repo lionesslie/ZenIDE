@@ -112,7 +112,7 @@ export function SearchPanel() {
           <SearchIcon size={14} />
           <input
             autoFocus
-            placeholder="Projede ara…"
+            placeholder="Search in project…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />

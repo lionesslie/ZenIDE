@@ -2,9 +2,9 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 #[derive(Default)]
@@ -97,41 +97,69 @@ pub fn run_process(
         .unwrap()
         .insert(id, child.clone());
 
+    let (output_sender, output_receiver) = mpsc::channel::<TaskOutput>();
+    let app_output = app.clone();
+    thread::spawn(move || {
+        let mut pending: Option<TaskOutput> = None;
+        let mut last_flush = Instant::now();
+        let flush = |pending: &mut Option<TaskOutput>| {
+            if let Some(output) = pending.take() {
+                let _ = app_output.emit("task-output", output);
+            }
+        };
+        loop {
+            match output_receiver.recv_timeout(Duration::from_millis(16)) {
+                Ok(output) => {
+                    let mut merged = false;
+                    if let Some(current) = pending.as_mut() {
+                        if current.stream == output.stream && current.data.len() + output.data.len() <= 32 * 1024 {
+                            current.data.push_str(&output.data);
+                            merged = true;
+                        }
+                    }
+                    if !merged {
+                        flush(&mut pending);
+                        pending = Some(output);
+                    }
+                    if last_flush.elapsed() >= Duration::from_millis(16) {
+                        flush(&mut pending);
+                        last_flush = Instant::now();
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    flush(&mut pending);
+                    last_flush = Instant::now();
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    flush(&mut pending);
+                    break;
+                }
+            }
+        }
+    });
+
     if let Some(stdout) = stdout {
-        let app = app.clone();
+        let sender = output_sender.clone();
         thread::spawn(move || {
             let reader = BufReader::new(stdout);
             for line in reader.lines() {
                 let Ok(line) = line else { break };
-                let _ = app.emit(
-                    "task-output",
-                    TaskOutput {
-                        id,
-                        stream: "stdout".into(),
-                        data: format!("{line}\n"),
-                    },
-                );
+                if sender.send(TaskOutput { id, stream: "stdout".into(), data: format!("{line}\n") }).is_err() { break; }
             }
         });
     }
 
     if let Some(stderr) = stderr {
-        let app = app.clone();
+        let sender = output_sender.clone();
         thread::spawn(move || {
             let reader = BufReader::new(stderr);
             for line in reader.lines() {
                 let Ok(line) = line else { break };
-                let _ = app.emit(
-                    "task-output",
-                    TaskOutput {
-                        id,
-                        stream: "stderr".into(),
-                        data: format!("{line}\n"),
-                    },
-                );
+                if sender.send(TaskOutput { id, stream: "stderr".into(), data: format!("{line}\n") }).is_err() { break; }
             }
         });
     }
+    drop(output_sender);
 
     let app_exit = app.clone();
     let child_exit = child.clone();

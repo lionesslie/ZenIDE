@@ -54,6 +54,11 @@ export function EditorArea() {
   } | null>(null);
   const tabDragSource = useRef<string | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
+  const [editorNeeded, setEditorNeeded] = useState(false);
+
+  useEffect(() => {
+    if (activeFile && !activeImage) setEditorNeeded(true);
+  }, [activeFile, activeImage]);
 
   const scheduleOutline = (path: string | null) => {
     if (outlineTimer.current) window.clearTimeout(outlineTimer.current);
@@ -75,7 +80,7 @@ export function EditorArea() {
   };
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (!editorNeeded || !containerRef.current) return;
     const config = useStore.getState().config.editor;
     const editor = monaco.editor.create(containerRef.current, {
       model: null,
@@ -224,7 +229,7 @@ export function EditorArea() {
       editor.dispose();
       editorRef.current = null;
     };
-  }, []);
+  }, [editorNeeded]);
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -255,7 +260,7 @@ export function EditorArea() {
     editor.focus();
     previousPath.current = activeFile;
     scheduleOutline(activeFile);
-  }, [activeFile]);
+  }, [activeFile, editorNeeded]);
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -290,7 +295,7 @@ export function EditorArea() {
         useShadows: false,
       },
     });
-  }, [editorConfig, animationsEnabled, editorZoom, showDiagnostics]);
+  }, [editorConfig, animationsEnabled, editorZoom, showDiagnostics, editorNeeded]);
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -303,7 +308,7 @@ export function EditorArea() {
       vimRef.current.dispose();
       vimRef.current = null;
     }
-  }, [editorConfig.vim_mode]);
+  }, [editorConfig.vim_mode, editorNeeded]);
 
   useEffect(() => {
     if (!activeFile) return;
@@ -334,7 +339,7 @@ export function EditorArea() {
         },
       }));
     collection.set(decorations);
-  }, [breakpoints, activeFile]);
+  }, [breakpoints, activeFile, editorNeeded]);
 
   useEffect(() => {
     const collection = debugDecorations.current;
@@ -363,7 +368,7 @@ export function EditorArea() {
         },
       },
     ]);
-  }, [debugActive, debugPaused, debugFrames, debugSelectedFrame, activeFile]);
+  }, [debugActive, debugPaused, debugFrames, debugSelectedFrame, activeFile, editorNeeded]);
 
   useEffect(() => {
     if (!pendingReveal || !activeFile) return;
@@ -376,7 +381,7 @@ export function EditorArea() {
     editor.setPosition({ lineNumber: line, column });
     editor.focus();
     useStore.getState().clearPendingReveal();
-  }, [pendingReveal, activeFile]);
+  }, [pendingReveal, activeFile, editorNeeded]);
 
   useEffect(() => {
     if (!tabMenu) return;
@@ -431,7 +436,6 @@ export function EditorArea() {
   return (
     <div className="editor-area">
       <div className="tabbar">
-        <button className="tab-scroll-button" title="Scroll tabs left" onClick={() => tabsRef.current?.scrollBy({ left: -220, behavior: "smooth" })}>‹</button>
         <div className="tabs" ref={tabsRef} onWheel={(event) => { if (tabsRef.current) tabsRef.current.scrollLeft += event.deltaY; }}>
           {openFiles.map((file) => (
             <div
@@ -538,7 +542,6 @@ export function EditorArea() {
             </div>
           ))}
         </div>
-        <button className="tab-scroll-button" title="Scroll tabs right" onClick={() => tabsRef.current?.scrollBy({ left: 220, behavior: "smooth" })}>›</button>
         <button
           className="icon-button small tab-quick-open"
           title="Quick Open (Ctrl+P)"
