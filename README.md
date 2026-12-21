@@ -14,7 +14,7 @@ Tauri v2 + Monaco based lightweight, cross-platform IDE.
 - Dosya gezgini: tüm dosya/klasörleri gösterir, kendini sessizce yeniler; oluşturma, yeniden adlandırma, silme, kopyala/yapıştır/çoğalt, klasörden klasöre sürükle-bırak taşıma, git durum işaretleri ve problem rozetleri.
 - Arama: dosya içeriğinde ve dosya adlarında arama; proje genelinde bul/değiştir (`Ctrl+Shift+H`), açık sekmeler dahil tüm eşleşmeleri günceller.
 - Git paneli: durum, stage/unstage, commit, diff, dal listesi/değiştirme, pull.
-- Görevler: build/run/test, çıktı paneli ve görev çıkış kodları.
+- Görevler: build/run/test, çıktı paneli ve görev çıkış kodları. 
 - Ayarlar: modal UI + `zenide.config.toml` üzerinden canlı (hot-reload) yapılandırma.
 - Hızlı açma (Ctrl+P), tutarlı Lucide ikon seti, tema, Türkçe arayüz, durum çubuğu, bildirimler.
 
