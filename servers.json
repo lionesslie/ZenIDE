@@ -1,0 +1,685 @@
+[
+  {
+    "id": "rust",
+    "label": "rust-analyzer",
+    "commands": [
+      "rust-analyzer"
+    ],
+    "args": [],
+    "installer": "rustup",
+    "package": "rust-analyzer",
+    "requirement": "Rust toolchain (rustup)",
+    "homepage": "https://rust-analyzer.github.io/book/"
+  },
+  {
+    "id": "clangd",
+    "label": "clangd",
+    "commands": [
+      "clangd"
+    ],
+    "args": [
+      "--background-index"
+    ],
+    "installer": "winget",
+    "package": "LLVM.LLVM",
+    "requirement": "LLVM / clangd",
+    "homepage": "https://clangd.llvm.org/installation"
+  },
+  {
+    "id": "python",
+    "label": "Python",
+    "commands": [
+      "pylsp",
+      "pyright-langserver"
+    ],
+    "args": [],
+    "installer": "npm",
+    "package": "pyright",
+    "requirement": "Node.js + npm",
+    "homepage": "https://github.com/microsoft/pyright"
+  },
+  {
+    "id": "typescript",
+    "label": "TypeScript / JavaScript",
+    "commands": [
+      "typescript-language-server"
+    ],
+    "args": [
+      "--stdio"
+    ],
+    "installer": "npm",
+    "package": "typescript-language-server typescript",
+    "requirement": "Node.js + npm",
+    "homepage": "https://github.com/typescript-language-server/typescript-language-server"
+  },
+  {
+    "id": "html",
+    "label": "HTML",
+    "commands": [
+      "vscode-html-language-server"
+    ],
+    "args": [
+      "--stdio"
+    ],
+    "installer": "npm",
+    "package": "vscode-langservers-extracted",
+    "requirement": "Node.js + npm",
+    "homepage": "https://github.com/hrsh7th/vscode-langservers-extracted"
+  },
+  {
+    "id": "css",
+    "label": "CSS / SCSS / Less",
+    "commands": [
+      "vscode-css-language-server"
+    ],
+    "args": [
+      "--stdio"
+    ],
+    "installer": "npm",
+    "package": "vscode-langservers-extracted",
+    "requirement": "Node.js + npm",
+    "homepage": "https://github.com/hrsh7th/vscode-langservers-extracted"
+  },
+  {
+    "id": "json",
+    "label": "JSON",
+    "commands": [
+      "vscode-json-language-server"
+    ],
+    "args": [
+      "--stdio"
+    ],
+    "installer": "npm",
+    "package": "vscode-langservers-extracted",
+    "requirement": "Node.js + npm",
+    "homepage": "https://github.com/hrsh7th/vscode-langservers-extracted"
+  },
+  {
+    "id": "yaml",
+    "label": "YAML",
+    "commands": [
+      "yaml-language-server"
+    ],
+    "args": [
+      "--stdio"
+    ],
+    "installer": "npm",
+    "package": "yaml-language-server",
+    "requirement": "Node.js + npm",
+    "homepage": "https://github.com/redhat-developer/yaml-language-server"
+  },
+  {
+    "id": "bash",
+    "label": "Bash / Shell",
+    "commands": [
+      "bash-language-server"
+    ],
+    "args": [
+      "start"
+    ],
+    "installer": "npm",
+    "package": "bash-language-server",
+    "requirement": "Node.js + npm",
+    "homepage": "https://github.com/bash-lsp/bash-language-server"
+  },
+  {
+    "id": "docker",
+    "label": "Dockerfile",
+    "commands": [
+      "docker-langserver"
+    ],
+    "args": [
+      "--stdio"
+    ],
+    "installer": "npm",
+    "package": "dockerfile-language-server-nodejs",
+    "requirement": "Node.js + npm",
+    "homepage": "https://github.com/rcjsuen/dockerfile-language-server-nodejs"
+  },
+  {
+    "id": "go",
+    "label": "Go",
+    "commands": [
+      "gopls"
+    ],
+    "args": [],
+    "installer": "go",
+    "package": "golang.org/x/tools/gopls@latest",
+    "requirement": "Go toolchain",
+    "homepage": "https://go.dev/gopls/"
+  },
+  {
+    "id": "csharp",
+    "label": "C#",
+    "commands": [
+      "csharp-ls"
+    ],
+    "args": [],
+    "installer": "dotnet",
+    "package": "csharp-ls",
+    "requirement": ".NET SDK",
+    "homepage": "https://github.com/razzmatazz/csharp-language-server"
+  },
+  {
+    "id": "lua",
+    "label": "Lua",
+    "commands": [
+      "lua-language-server"
+    ],
+    "args": [],
+    "installer": "winget",
+    "package": "LuaLS.lua-language-server",
+    "requirement": "Lua Language Server",
+    "homepage": "https://luals.github.io/#install"
+  },
+  {
+    "id": "vue",
+    "label": "Vue",
+    "commands": [
+      "vue-language-server"
+    ],
+    "args": [
+      "--stdio"
+    ],
+    "installer": "npm",
+    "package": "@vue/language-server typescript",
+    "requirement": "Node.js + npm; Vue server configuration may be needed",
+    "homepage": "https://github.com/vuejs/language-tools"
+  },
+  {
+    "id": "svelte",
+    "label": "Svelte",
+    "commands": [
+      "svelteserver"
+    ],
+    "args": [
+      "--stdio"
+    ],
+    "installer": "npm",
+    "package": "svelte-language-server",
+    "requirement": "Node.js + npm",
+    "homepage": "https://github.com/sveltejs/language-tools"
+  },
+  {
+    "id": "astro",
+    "label": "Astro",
+    "commands": [
+      "astro-ls"
+    ],
+    "args": [
+      "--stdio"
+    ],
+    "installer": "npm",
+    "package": "@astrojs/language-server typescript",
+    "requirement": "Node.js + npm",
+    "homepage": "https://github.com/withastro/language-tools"
+  },
+  {
+    "id": "php",
+    "label": "PHP",
+    "commands": [
+      "intelephense"
+    ],
+    "args": [
+      "--stdio"
+    ],
+    "installer": "npm",
+    "package": "intelephense",
+    "requirement": "Node.js + npm",
+    "homepage": "https://github.com/bmewburn/intelephense-docs"
+  },
+  {
+    "id": "graphql",
+    "label": "GraphQL",
+    "commands": [
+      "graphql-lsp"
+    ],
+    "args": [
+      "server",
+      "-m",
+      "stream"
+    ],
+    "installer": "npm",
+    "package": "graphql-language-service-cli",
+    "requirement": "Node.js + npm",
+    "homepage": "https://github.com/graphql/graphiql"
+  },
+  {
+    "id": "sql",
+    "label": "SQL",
+    "commands": [
+      "sql-language-server"
+    ],
+    "args": [
+      "up",
+      "--method",
+      "stdio"
+    ],
+    "installer": "npm",
+    "package": "sql-language-server",
+    "requirement": "Node.js + npm",
+    "homepage": "https://github.com/joe-re/sql-language-server"
+  },
+  {
+    "id": "toml",
+    "label": "TOML",
+    "commands": [
+      "taplo"
+    ],
+    "args": [
+      "lsp",
+      "stdio"
+    ],
+    "installer": "cargo",
+    "package": "taplo-cli",
+    "requirement": "Rust toolchain",
+    "homepage": "https://taplo.tamasfe.dev/cli/installation.html"
+  },
+  {
+    "id": "markdown",
+    "label": "Markdown",
+    "commands": [
+      "marksman"
+    ],
+    "args": [
+      "server"
+    ],
+    "installer": null,
+    "package": "",
+    "requirement": "Install marksman and scan again",
+    "homepage": "https://github.com/artempyanykh/marksman"
+  },
+  {
+    "id": "java",
+    "label": "Java",
+    "commands": [
+      "jdtls"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "JDK + Eclipse JDT LS launcher",
+    "homepage": "https://github.com/eclipse-jdtls/eclipse.jdt.ls"
+  },
+  {
+    "id": "kotlin",
+    "label": "Kotlin",
+    "commands": [
+      "kotlin-language-server"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "JDK + Kotlin language server",
+    "homepage": "https://github.com/fwcd/kotlin-language-server"
+  },
+  {
+    "id": "swift",
+    "label": "Swift",
+    "commands": [
+      "sourcekit-lsp"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Swift toolchain",
+    "homepage": "https://www.swift.org/install/"
+  },
+  {
+    "id": "dart",
+    "label": "Dart",
+    "commands": [
+      "dart"
+    ],
+    "args": [
+      "language-server",
+      "--protocol=lsp"
+    ],
+    "installer": null,
+    "package": "",
+    "requirement": "Dart / Flutter SDK",
+    "homepage": "https://dart.dev/tools/lsp"
+  },
+  {
+    "id": "ruby",
+    "label": "Ruby",
+    "commands": [
+      "ruby-lsp"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Ruby: gem install ruby-lsp",
+    "homepage": "https://shopify.github.io/ruby-lsp/"
+  },
+  {
+    "id": "fsharp",
+    "label": "F#",
+    "commands": [
+      "fsautocomplete"
+    ],
+    "args": [
+      "--adaptive-lsp-server-enabled"
+    ],
+    "installer": "dotnet",
+    "package": "fsautocomplete",
+    "requirement": ".NET SDK",
+    "homepage": "https://github.com/fsharp/FsAutoComplete"
+  },
+  {
+    "id": "zig",
+    "label": "Zig",
+    "commands": [
+      "zls"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Zig + matching ZLS version",
+    "homepage": "https://zigtools.org/zls/install/"
+  },
+  {
+    "id": "cmake",
+    "label": "CMake",
+    "commands": [
+      "cmake-language-server"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Python: pip install cmake-language-server",
+    "homepage": "https://github.com/regen100/cmake-language-server"
+  },
+  {
+    "id": "powershell",
+    "label": "PowerShell",
+    "commands": [
+      "PowerShellEditorServices"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Configure a pwsh command and Start-EditorServices.ps1 arguments",
+    "homepage": "https://github.com/PowerShell/PowerShellEditorServices"
+  },
+  {
+    "id": "xml",
+    "label": "XML",
+    "commands": [
+      "lemminx"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Java + LemMinX launcher",
+    "homepage": "https://github.com/eclipse-lemminx/lemminx"
+  },
+  {
+    "id": "gdscript",
+    "label": "GDScript",
+    "commands": [],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Godot uses TCP LSP. Syntax highlighting works; stdio adapter required.",
+    "homepage": "https://docs.godotengine.org/en/stable/tutorials/editor/external_editor.html"
+  },
+  {
+    "id": "r",
+    "label": "R",
+    "commands": [
+      "R"
+    ],
+    "args": [
+      "--slave",
+      "-e",
+      "languageserver::run()"
+    ],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/REditorSupport/languageserver"
+  },
+  {
+    "id": "julia",
+    "label": "Julia",
+    "commands": [
+      "julia"
+    ],
+    "args": [
+      "--startup-file=no",
+      "--history-file=no",
+      "-e",
+      "using LanguageServer; runserver()"
+    ],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/julia-vscode/LanguageServer.jl"
+  },
+  {
+    "id": "perl",
+    "label": "Perl",
+    "commands": [
+      "perlnavigator"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/bscan/PerlNavigator"
+  },
+  {
+    "id": "elixir",
+    "label": "Elixir",
+    "commands": [
+      "elixir-ls"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/elixir-lsp/elixir-ls"
+  },
+  {
+    "id": "erlang",
+    "label": "Erlang",
+    "commands": [
+      "erlang_ls"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://erlang-ls.github.io/"
+  },
+  {
+    "id": "haskell",
+    "label": "Haskell",
+    "commands": [
+      "haskell-language-server-wrapper"
+    ],
+    "args": [
+      "--lsp"
+    ],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://haskell-language-server.readthedocs.io/"
+  },
+  {
+    "id": "clojure",
+    "label": "Clojure",
+    "commands": [
+      "clojure-lsp"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://clojure-lsp.io/"
+  },
+  {
+    "id": "scala",
+    "label": "Scala",
+    "commands": [
+      "metals"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://scalameta.org/metals/"
+  },
+  {
+    "id": "ocaml",
+    "label": "OCaml",
+    "commands": [
+      "ocamllsp"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/ocaml/ocaml-lsp"
+  },
+  {
+    "id": "nim",
+    "label": "Nim",
+    "commands": [
+      "nimlangserver"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/nim-lang/langserver"
+  },
+  {
+    "id": "glsl",
+    "label": "GLSL",
+    "commands": [
+      "glsl_analyzer"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/nolanderc/glsl_analyzer"
+  },
+  {
+    "id": "solidity",
+    "label": "Solidity",
+    "commands": [
+      "nomicfoundation-solidity-language-server"
+    ],
+    "args": [
+      "--stdio"
+    ],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/NomicFoundation/hardhat-vscode"
+  },
+  {
+    "id": "nix",
+    "label": "Nix",
+    "commands": [
+      "nil"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/oxalica/nil"
+  },
+  {
+    "id": "terraform",
+    "label": "Terraform",
+    "commands": [
+      "terraform-ls"
+    ],
+    "args": [
+      "serve"
+    ],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/hashicorp/terraform-ls"
+  },
+  {
+    "id": "protobuf",
+    "label": "Protocol Buffers",
+    "commands": [
+      "buf"
+    ],
+    "args": [
+      "lsp",
+      "serve"
+    ],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://buf.build/docs/cli/editors-lsp/"
+  },
+  {
+    "id": "latex",
+    "label": "LaTeX",
+    "commands": [
+      "texlab"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/latex-lsp/texlab"
+  },
+  {
+    "id": "fortran",
+    "label": "Fortran",
+    "commands": [
+      "fortls"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/fortran-lang/fortls"
+  },
+  {
+    "id": "verilog",
+    "label": "Verilog",
+    "commands": [
+      "verible-verilog-ls"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/chipsalliance/verible"
+  },
+  {
+    "id": "vhdl",
+    "label": "VHDL",
+    "commands": [
+      "vhdl_ls"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/VHDL-LS/rust_hdl"
+  },
+  {
+    "id": "bicep",
+    "label": "Bicep",
+    "commands": [
+      "bicep-langserver"
+    ],
+    "args": [],
+    "installer": null,
+    "package": "",
+    "requirement": "Install the language server, or configure a custom stdio command.",
+    "homepage": "https://github.com/Azure/bicep"
+  }
+]

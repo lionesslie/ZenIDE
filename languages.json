@@ -1,0 +1,1162 @@
+[
+  {
+    "id": "rust",
+    "label": "Rust",
+    "extensions": [
+      "rs"
+    ],
+    "filenames": [],
+    "server": "rust"
+  },
+  {
+    "id": "c",
+    "label": "C",
+    "extensions": [
+      "c",
+      "h"
+    ],
+    "filenames": [],
+    "server": "clangd"
+  },
+  {
+    "id": "cpp",
+    "label": "C++",
+    "extensions": [
+      "cpp",
+      "cc",
+      "cxx",
+      "hpp",
+      "hh",
+      "hxx",
+      "inl",
+      "ipp"
+    ],
+    "filenames": [],
+    "server": "clangd"
+  },
+  {
+    "id": "python",
+    "label": "Python",
+    "extensions": [
+      "py",
+      "pyi",
+      "pyw"
+    ],
+    "filenames": [],
+    "server": "python"
+  },
+  {
+    "id": "javascript",
+    "label": "JavaScript",
+    "extensions": [
+      "js",
+      "jsx",
+      "mjs",
+      "cjs"
+    ],
+    "filenames": [],
+    "server": "typescript"
+  },
+  {
+    "id": "typescript",
+    "label": "TypeScript",
+    "extensions": [
+      "ts",
+      "tsx",
+      "mts",
+      "cts"
+    ],
+    "filenames": [],
+    "server": "typescript"
+  },
+  {
+    "id": "csharp",
+    "label": "C#",
+    "extensions": [
+      "cs",
+      "csx"
+    ],
+    "filenames": [],
+    "server": "csharp"
+  },
+  {
+    "id": "go",
+    "label": "Go",
+    "extensions": [
+      "go"
+    ],
+    "filenames": [],
+    "server": "go"
+  },
+  {
+    "id": "java",
+    "label": "Java",
+    "extensions": [
+      "java"
+    ],
+    "filenames": [],
+    "server": "java"
+  },
+  {
+    "id": "kotlin",
+    "label": "Kotlin",
+    "extensions": [
+      "kt",
+      "kts"
+    ],
+    "filenames": [],
+    "server": "kotlin"
+  },
+  {
+    "id": "swift",
+    "label": "Swift",
+    "extensions": [
+      "swift"
+    ],
+    "filenames": [],
+    "server": "swift"
+  },
+  {
+    "id": "dart",
+    "label": "Dart",
+    "extensions": [
+      "dart"
+    ],
+    "filenames": [],
+    "server": "dart"
+  },
+  {
+    "id": "ruby",
+    "label": "Ruby",
+    "extensions": [
+      "rb",
+      "rake",
+      "gemspec"
+    ],
+    "filenames": [
+      "Gemfile",
+      "Rakefile"
+    ],
+    "server": "ruby"
+  },
+  {
+    "id": "php",
+    "label": "PHP",
+    "extensions": [
+      "php",
+      "phtml",
+      "php3",
+      "php4",
+      "php5"
+    ],
+    "filenames": [],
+    "server": "php"
+  },
+  {
+    "id": "lua",
+    "label": "Lua",
+    "extensions": [
+      "lua"
+    ],
+    "filenames": [],
+    "server": "lua"
+  },
+  {
+    "id": "html",
+    "label": "HTML",
+    "extensions": [
+      "html",
+      "htm",
+      "xhtml"
+    ],
+    "filenames": [],
+    "server": "html"
+  },
+  {
+    "id": "css",
+    "label": "CSS",
+    "extensions": [
+      "css"
+    ],
+    "filenames": [],
+    "server": "css"
+  },
+  {
+    "id": "scss",
+    "label": "SCSS",
+    "extensions": [
+      "scss"
+    ],
+    "filenames": [],
+    "server": "css"
+  },
+  {
+    "id": "less",
+    "label": "Less",
+    "extensions": [
+      "less"
+    ],
+    "filenames": [],
+    "server": "css"
+  },
+  {
+    "id": "json",
+    "label": "JSON",
+    "extensions": [
+      "json",
+      "jsonc",
+      "ipynb"
+    ],
+    "filenames": [],
+    "server": "json"
+  },
+  {
+    "id": "yaml",
+    "label": "YAML",
+    "extensions": [
+      "yaml",
+      "yml"
+    ],
+    "filenames": [],
+    "server": "yaml"
+  },
+  {
+    "id": "xml",
+    "label": "XML",
+    "extensions": [
+      "xml",
+      "svg",
+      "xsl",
+      "xsd",
+      "csproj",
+      "fsproj",
+      "props",
+      "targets",
+      "resx",
+      "config"
+    ],
+    "filenames": [],
+    "server": "xml"
+  },
+  {
+    "id": "toml",
+    "label": "TOML",
+    "extensions": [
+      "toml"
+    ],
+    "filenames": [],
+    "server": "toml"
+  },
+  {
+    "id": "markdown",
+    "label": "Markdown",
+    "extensions": [
+      "md",
+      "markdown",
+      "mdx"
+    ],
+    "filenames": [],
+    "server": "markdown"
+  },
+  {
+    "id": "shell",
+    "label": "Shell",
+    "extensions": [
+      "sh",
+      "bash",
+      "zsh",
+      "fish"
+    ],
+    "filenames": [
+      ".bashrc",
+      ".zshrc",
+      ".profile"
+    ],
+    "server": "bash"
+  },
+  {
+    "id": "powershell",
+    "label": "PowerShell",
+    "extensions": [
+      "ps1",
+      "psm1",
+      "psd1"
+    ],
+    "filenames": [],
+    "server": "powershell"
+  },
+  {
+    "id": "bat",
+    "label": "Batch",
+    "extensions": [
+      "bat",
+      "cmd"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "sql",
+    "label": "SQL",
+    "extensions": [
+      "sql"
+    ],
+    "filenames": [],
+    "server": "sql"
+  },
+  {
+    "id": "vue",
+    "label": "Vue",
+    "extensions": [
+      "vue"
+    ],
+    "filenames": [],
+    "server": "vue"
+  },
+  {
+    "id": "svelte",
+    "label": "Svelte",
+    "extensions": [
+      "svelte"
+    ],
+    "filenames": [],
+    "server": "svelte"
+  },
+  {
+    "id": "astro",
+    "label": "Astro",
+    "extensions": [
+      "astro"
+    ],
+    "filenames": [],
+    "server": "astro"
+  },
+  {
+    "id": "graphql",
+    "label": "GraphQL",
+    "extensions": [
+      "graphql",
+      "gql"
+    ],
+    "filenames": [],
+    "server": "graphql"
+  },
+  {
+    "id": "dockerfile",
+    "label": "Dockerfile",
+    "extensions": [
+      "dockerfile"
+    ],
+    "filenames": [
+      "Dockerfile",
+      "Containerfile"
+    ],
+    "server": "docker"
+  },
+  {
+    "id": "cmake",
+    "label": "CMake",
+    "extensions": [
+      "cmake"
+    ],
+    "filenames": [
+      "CMakeLists.txt"
+    ],
+    "server": "cmake"
+  },
+  {
+    "id": "makefile",
+    "label": "Makefile",
+    "extensions": [
+      "mk",
+      "mak"
+    ],
+    "filenames": [
+      "Makefile",
+      "GNUmakefile",
+      "Justfile"
+    ],
+    "server": null
+  },
+  {
+    "id": "ini",
+    "label": "INI / dotenv",
+    "extensions": [
+      "ini",
+      "cfg",
+      "conf",
+      "env",
+      "properties",
+      "editorconfig"
+    ],
+    "filenames": [
+      ".env",
+      ".editorconfig"
+    ],
+    "server": null
+  },
+  {
+    "id": "plaintext",
+    "label": "Plain Text",
+    "extensions": [
+      "txt",
+      "log",
+      "lock"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "fsharp",
+    "label": "F#",
+    "extensions": [
+      "fs",
+      "fsx",
+      "fsi"
+    ],
+    "filenames": [],
+    "server": "fsharp"
+  },
+  {
+    "id": "objective-c",
+    "label": "Objective-C",
+    "extensions": [
+      "m",
+      "mm"
+    ],
+    "filenames": [],
+    "server": "clangd"
+  },
+  {
+    "id": "r",
+    "label": "R",
+    "extensions": [
+      "r",
+      "rmd"
+    ],
+    "filenames": [],
+    "server": "r"
+  },
+  {
+    "id": "julia",
+    "label": "Julia",
+    "extensions": [
+      "jl"
+    ],
+    "filenames": [],
+    "server": "julia"
+  },
+  {
+    "id": "perl",
+    "label": "Perl",
+    "extensions": [
+      "pl",
+      "pm",
+      "t"
+    ],
+    "filenames": [],
+    "server": "perl"
+  },
+  {
+    "id": "elixir",
+    "label": "Elixir",
+    "extensions": [
+      "ex",
+      "exs"
+    ],
+    "filenames": [],
+    "server": "elixir"
+  },
+  {
+    "id": "erlang",
+    "label": "Erlang",
+    "extensions": [
+      "erl",
+      "hrl"
+    ],
+    "filenames": [],
+    "server": "erlang"
+  },
+  {
+    "id": "haskell",
+    "label": "Haskell",
+    "extensions": [
+      "hs",
+      "lhs"
+    ],
+    "filenames": [],
+    "server": "haskell"
+  },
+  {
+    "id": "clojure",
+    "label": "Clojure",
+    "extensions": [
+      "clj",
+      "cljs",
+      "cljc",
+      "edn"
+    ],
+    "filenames": [],
+    "server": "clojure"
+  },
+  {
+    "id": "scala",
+    "label": "Scala",
+    "extensions": [
+      "scala",
+      "sc",
+      "sbt"
+    ],
+    "filenames": [],
+    "server": "scala"
+  },
+  {
+    "id": "ocaml",
+    "label": "OCaml",
+    "extensions": [
+      "ml",
+      "mli"
+    ],
+    "filenames": [],
+    "server": "ocaml"
+  },
+  {
+    "id": "zig",
+    "label": "Zig",
+    "extensions": [
+      "zig",
+      "zon"
+    ],
+    "filenames": [],
+    "server": "zig"
+  },
+  {
+    "id": "nim",
+    "label": "Nim",
+    "extensions": [
+      "nim",
+      "nims",
+      "nimble"
+    ],
+    "filenames": [],
+    "server": "nim"
+  },
+  {
+    "id": "gdscript",
+    "label": "GDScript",
+    "extensions": [
+      "gd"
+    ],
+    "filenames": [],
+    "server": "gdscript"
+  },
+  {
+    "id": "gdresource",
+    "label": "Godot Resource",
+    "extensions": [
+      "tscn",
+      "tres",
+      "godot"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "wgsl",
+    "label": "WGSL",
+    "extensions": [
+      "wgsl"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "glsl",
+    "label": "GLSL",
+    "extensions": [
+      "glsl",
+      "vert",
+      "frag",
+      "geom",
+      "tesc",
+      "tese",
+      "comp"
+    ],
+    "filenames": [],
+    "server": "glsl"
+  },
+  {
+    "id": "hlsl",
+    "label": "HLSL",
+    "extensions": [
+      "hlsl",
+      "hlsli",
+      "fx"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "sol",
+    "label": "Solidity",
+    "extensions": [
+      "sol"
+    ],
+    "filenames": [],
+    "server": "solidity"
+  },
+  {
+    "id": "nix",
+    "label": "Nix",
+    "extensions": [
+      "nix"
+    ],
+    "filenames": [
+      "flake.nix"
+    ],
+    "server": "nix"
+  },
+  {
+    "id": "terraform",
+    "label": "Terraform",
+    "extensions": [
+      "tf",
+      "tfvars"
+    ],
+    "filenames": [],
+    "server": "terraform"
+  },
+  {
+    "id": "hcl",
+    "label": "HCL",
+    "extensions": [
+      "hcl"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "proto",
+    "label": "Protocol Buffers",
+    "extensions": [
+      "proto"
+    ],
+    "filenames": [],
+    "server": "protobuf"
+  },
+  {
+    "id": "latex",
+    "label": "LaTeX",
+    "extensions": [
+      "tex",
+      "sty",
+      "cls",
+      "bib"
+    ],
+    "filenames": [],
+    "server": "latex"
+  },
+  {
+    "id": "vb",
+    "label": "Visual Basic",
+    "extensions": [
+      "vb",
+      "vbs"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "vbscript",
+    "label": "VBScript",
+    "extensions": [
+      "vbe"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "pascal",
+    "label": "Pascal",
+    "extensions": [
+      "pas",
+      "pp",
+      "lpr"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "fortran",
+    "label": "Fortran",
+    "extensions": [
+      "f",
+      "f90",
+      "f95",
+      "f03",
+      "f08",
+      "for"
+    ],
+    "filenames": [],
+    "server": "fortran"
+  },
+  {
+    "id": "cobol",
+    "label": "COBOL",
+    "extensions": [
+      "cob",
+      "cbl"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "scheme",
+    "label": "Scheme",
+    "extensions": [
+      "scm",
+      "ss"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "lisp",
+    "label": "Lisp",
+    "extensions": [
+      "lisp",
+      "lsp",
+      "cl"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "racket",
+    "label": "Racket",
+    "extensions": [
+      "rkt"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "smalltalk",
+    "label": "Smalltalk",
+    "extensions": [
+      "st"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "tcl",
+    "label": "Tcl",
+    "extensions": [
+      "tcl"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "coffeescript",
+    "label": "CoffeeScript",
+    "extensions": [
+      "coffee"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "handlebars",
+    "label": "Handlebars",
+    "extensions": [
+      "hbs",
+      "handlebars"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "pug",
+    "label": "Pug",
+    "extensions": [
+      "pug",
+      "jade"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "razor",
+    "label": "Razor",
+    "extensions": [
+      "razor",
+      "cshtml"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "liquid",
+    "label": "Liquid",
+    "extensions": [
+      "liquid"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "twig",
+    "label": "Twig",
+    "extensions": [
+      "twig"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "restructuredtext",
+    "label": "reStructuredText",
+    "extensions": [
+      "rst"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "diff",
+    "label": "Diff",
+    "extensions": [
+      "diff",
+      "patch"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "gitignore",
+    "label": "Git Ignore",
+    "extensions": [
+      "gitignore",
+      "gitmodules",
+      "gitattributes"
+    ],
+    "filenames": [
+      ".gitignore",
+      ".gitattributes",
+      ".gitmodules",
+      ".dockerignore"
+    ],
+    "server": null
+  },
+  {
+    "id": "log",
+    "label": "Log",
+    "extensions": [
+      "out"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "csv",
+    "label": "CSV",
+    "extensions": [
+      "csv",
+      "tsv"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "assembly",
+    "label": "Assembly",
+    "extensions": [
+      "asm",
+      "s",
+      "inc"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "verilog",
+    "label": "Verilog",
+    "extensions": [
+      "v",
+      "vh",
+      "sv",
+      "svh"
+    ],
+    "filenames": [],
+    "server": "verilog"
+  },
+  {
+    "id": "vhdl",
+    "label": "VHDL",
+    "extensions": [
+      "vhd",
+      "vhdl"
+    ],
+    "filenames": [],
+    "server": "vhdl"
+  },
+  {
+    "id": "abap",
+    "label": "ABAP",
+    "extensions": [
+      "abap"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "apex",
+    "label": "Apex",
+    "extensions": [
+      "apex"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "azcli",
+    "label": "Azure CLI",
+    "extensions": [
+      "azcli"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "bicep",
+    "label": "Bicep",
+    "extensions": [
+      "bicep"
+    ],
+    "filenames": [],
+    "server": "bicep"
+  },
+  {
+    "id": "dos",
+    "label": "DOS",
+    "extensions": [
+      "dos"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "ecl",
+    "label": "ECL",
+    "extensions": [
+      "ecl"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "freemarker2",
+    "label": "FreeMarker",
+    "extensions": [
+      "ftl"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "m3",
+    "label": "Modula-3",
+    "extensions": [
+      "m3",
+      "i3"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "mips",
+    "label": "MIPS",
+    "extensions": [
+      "mips"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "msdax",
+    "label": "DAX",
+    "extensions": [
+      "dax"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "mysql",
+    "label": "MySQL",
+    "extensions": [
+      "mysql"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "pgsql",
+    "label": "PostgreSQL",
+    "extensions": [
+      "pgsql"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "postiats",
+    "label": "ATS",
+    "extensions": [
+      "dats",
+      "sats",
+      "hats"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "powerquery",
+    "label": "Power Query",
+    "extensions": [
+      "pq"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "qsharp",
+    "label": "Q#",
+    "extensions": [
+      "qs"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "redis",
+    "label": "Redis",
+    "extensions": [
+      "redis"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "redshift",
+    "label": "Redshift",
+    "extensions": [
+      "redshift"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "rexx",
+    "label": "Rexx",
+    "extensions": [
+      "rexx",
+      "rex"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "sb",
+    "label": "Small Basic",
+    "extensions": [
+      "sb"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "sparql",
+    "label": "SPARQL",
+    "extensions": [
+      "sparql",
+      "rq"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "st",
+    "label": "Structured Text",
+    "extensions": [
+      "iecst"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "systemverilog",
+    "label": "SystemVerilog",
+    "extensions": [
+      "svi"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "velocity",
+    "label": "Velocity",
+    "extensions": [
+      "vm"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "flow9",
+    "label": "Flow",
+    "extensions": [
+      "flow"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "aes",
+    "label": "AES",
+    "extensions": [
+      "aes"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "lexon",
+    "label": "Lexon",
+    "extensions": [
+      "lex"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "pla",
+    "label": "PLA",
+    "extensions": [
+      "pla"
+    ],
+    "filenames": [],
+    "server": null
+  },
+  {
+    "id": "q",
+    "label": "Q",
+    "extensions": [
+      "q"
+    ],
+    "filenames": [],
+    "server": null
+  }
+]
