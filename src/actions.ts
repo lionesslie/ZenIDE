@@ -17,12 +17,13 @@ import {
 } from "./services/debugService";
 import { refreshPythonPackages } from "./services/pythonService";
 import { lspManager } from "./lsp/LspManager";
+import { launch } from "./launcher/api";
 
 export async function openFolder(): Promise<void> {
   try {
     const folder = await api.openFolderDialog();
     if (folder) {
-      await useStore.getState().setWorkspace(folder);
+      await launch(folder);
     }
   } catch (error) {
     useStore.getState().toast(String(error), "error");
@@ -128,6 +129,9 @@ export async function runAction(action: string): Promise<void> {
       break;
     case "close_tab":
       await store.closeActive();
+      break;
+    case "close_project":
+      emit("request-close-project");
       break;
     case "quick_open":
       store.setQuickOpenOpen(true);

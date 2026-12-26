@@ -1,83 +1,11 @@
 import * as monaco from "monaco-editor";
-import type {
-  EditorConfig,
-  ExplorerConfig,
-  ThemeConfig,
-  UiConfig,
-} from "./types";
-
-function parseHex(value: string): [number, number, number] | null {
-  const hex = value.trim();
-  const short = /^#([0-9a-f]{3})$/i.exec(hex);
-  if (short) {
-    const [r, g, b] = short[1].split("");
-    return [
-      parseInt(r + r, 16),
-      parseInt(g + g, 16),
-      parseInt(b + b, 16),
-    ];
-  }
-  const full = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!full) return null;
-  const raw = full[1];
-  return [
-    parseInt(raw.slice(0, 2), 16),
-    parseInt(raw.slice(2, 4), 16),
-    parseInt(raw.slice(4, 6), 16),
-  ];
-}
-
-function withAlpha(value: string, alpha: number): string {
-  const rgb = parseHex(value);
-  if (!rgb) return value;
-  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
-}
+import type { ThemeConfig } from "./types";
+import { applyThemeVariables } from "./config";
+export { applyUiSettings, applyEditorFont } from "./config";
 
 export function applyTheme(theme: ThemeConfig): void {
-  const root = document.documentElement;
-  const surfaceSolid = theme.panel;
-  const surface2Solid = theme.surface;
-  root.style.setProperty("--bg", theme.background);
-  root.style.setProperty("--surface-solid", surfaceSolid);
-  root.style.setProperty("--surface-2-solid", surface2Solid);
-  root.style.setProperty("--surface", surfaceSolid);
-  root.style.setProperty("--surface-2", surface2Solid);
-  root.style.setProperty("--toolbar", theme.toolbar);
-  root.style.setProperty("--terminal", theme.terminal);
-  root.style.setProperty("--status-bar", theme.status_bar);
-  root.style.setProperty("--hover", theme.hover);
-  root.style.setProperty("--active", theme.active_selection);
-  root.style.setProperty("--selection", theme.text_selection);
-  root.style.setProperty("--text-dim", theme.muted);
-  root.style.setProperty("--muted", theme.muted);
-  root.style.setProperty("--success", theme.success);
-  root.style.setProperty("--warning", theme.warning);
-  root.style.setProperty("--logo-background", theme.logo_background);
-  root.style.setProperty("--border", theme.border);
-  root.style.setProperty("--border-strong", withAlpha(theme.text, 0.16));
-  root.style.setProperty("--text", theme.text);
-  root.style.setProperty("--accent", theme.accent);
-  root.style.setProperty("--accent-soft", withAlpha(theme.accent, 0.16));
-  root.style.setProperty("--accent-strong", theme.text_selection);
-  root.style.setProperty("--editor-bg", theme.editor_background);
+  applyThemeVariables(theme);
   defineMonacoTheme(theme);
-}
-
-export function applyUiSettings(ui: UiConfig, explorer: ExplorerConfig): void {
-  const root = document.documentElement;
-  // A slightly heavier UI weight reads better on dark surfaces without
-  // looking bold or breaking text smoothing.
-  root.style.setProperty("--font-weight", String(Math.max(450, ui.font_weight)));
-  root.style.setProperty("--explorer-font-size", `${explorer.font_size}px`);
-  root.classList.toggle("no-animations", !ui.animations_enabled);
-}
-
-export function applyEditorFont(editor: EditorConfig): void {
-  const family = editor.font_family.replace(/"/g, "").trim() || "JetBrains Mono";
-  document.documentElement.style.setProperty(
-    "--font-code",
-    `"${family}", "Cascadia Code", Consolas, "Courier New", monospace`
-  );
 }
 
 export function defineMonacoTheme(theme: ThemeConfig): void {

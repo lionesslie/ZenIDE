@@ -357,10 +357,6 @@ export function FileTree() {
   const git = useStore((state) => state.git);
   const problems = useStore((state) => state.problems);
   const showDiagnostics = useStore((state) => state.config.ui.show_diagnostics);
-  const excludes = useStore((state) => state.config.explorer.exclude);
-  const [filter, setFilter] = useState("");
-  const [filteredPaths, setFilteredPaths] = useState<string[]>([]);
-  const [filtering, setFiltering] = useState(false);
   const fileClipboard = useStore((state) => state.fileClipboard);
   const [entries, setEntries] = useState<FileEntry[]>([]);
   const [error, setError] = useState("");
@@ -406,21 +402,7 @@ export function FileTree() {
     void load();
   }, [workspace, treeVersion]);
 
-  useEffect(() => {
-    if (!workspace || !filter.trim()) { setFilteredPaths([]); setFiltering(false); return; }
-    let cancelled = false;
-    setFiltering(true);
-    const timer = window.setTimeout(() => {
-      void api.searchFiles(workspace, filter.trim(), excludes, 300).then((paths) => {
-        if (!cancelled) setFilteredPaths(paths);
-      }).catch((error) => { if (!cancelled) setError(String(error)); })
-        .finally(() => { if (!cancelled) setFiltering(false); });
-    }, 150);
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [workspace, filter, excludes, treeVersion]);
-
-
-  useEffect(() => on("create-entry", (request: PendingCreate) => { setFilter(""); setPendingCreate(request); }), []);
+  useEffect(() => on("create-entry", (request: PendingCreate) => { setPendingCreate(request); }), []);
 
   useEffect(() => on("undo-file-operation", () => { void undoLastFileOperation(); }), []);
 
@@ -806,29 +788,10 @@ export function FileTree() {
         openContextMenu(event, null);
       }}
     >
-      <div className="explorer-tools" role="none">
-        <div className="explorer-actions">
-          <button className="icon-button small" title="New file" onClick={() => void createFileIn(keyboardDir)}><NewFileIcon size={14} /></button>
-          <button className="icon-button small" title="New folder" onClick={() => void createFolderIn(keyboardDir)}><NewFolderIcon size={14} /></button>
-        </div>
-        <input className="explorer-filter" aria-label="Filter project files" placeholder="Filter files…" value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => {
-          event.stopPropagation();
-          if (event.key === "Escape") setFilter("");
-          if (event.key === "ArrowDown") { event.preventDefault(); treeRef.current?.querySelector<HTMLElement>('[role="treeitem"]')?.focus(); }
-        }} />
-      </div>
       {error && <div className="tree-error">{error}</div>}
-      {filter.trim() && <div className="explorer-filter-results">
-        <div className="tree-empty">{filtering ? "Searching…" : String(filteredPaths.length) + " matches (maximum 300)"}</div>
-        {filteredPaths.map((path) => <div key={path} className="tree-row explorer-filter-row" role="treeitem" aria-level={1} tabIndex={-1} title={path}
-          onFocus={() => setSelectedEntry({ path, name: baseName(path), is_dir: false })}
-          onClick={() => void useStore.getState().openFile(path)}>
-          <FileIcon name={baseName(path)} size={14} /><span>{baseName(path)}<small>{relativePath(workspace, path)}</small></span>
-        </div>)}
-      </div>}
       {pendingCreate && pathKey(pendingCreate.dir) === pathKey(workspace) &&
         <InlineCreate key={`${pendingCreate.kind}:${pendingCreate.dir}`} request={pendingCreate} depth={0} done={() => setPendingCreate(null)} />}
-      {!filter.trim() && entries.map((entry) => (
+      {entries.map((entry) => (
         <TreeNode
           key={entry.path}
           entry={entry}
@@ -843,7 +806,7 @@ export function FileTree() {
           finishCreate={() => setPendingCreate(null)}
         />
       ))}
-      {!filter.trim() && entries.length === 0 && !error && (
+      {entries.length === 0 && !error && (
         <div className="tree-empty-root">Folder is empty.</div>
       )}
       {contextMenu && (

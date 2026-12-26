@@ -117,7 +117,11 @@ fn cpp_executable(root: &Path) -> Option<String> {
             .and_then(|meta| meta.modified().ok())
             .unwrap_or(std::time::UNIX_EPOCH);
         let path = entry.path().to_string_lossy().to_string();
-        if newest.as_ref().map(|(time, _)| modified > *time).unwrap_or(true) {
+        if newest
+            .as_ref()
+            .map(|(time, _)| modified > *time)
+            .unwrap_or(true)
+        {
             newest = Some((modified, path));
         }
     }
@@ -125,87 +129,74 @@ fn cpp_executable(root: &Path) -> Option<String> {
 }
 
 fn detect_kind(root: &Path) -> String {
-    if root.join("Cargo.toml").exists() {
-        return "rust".into();
-    }
-    if root.join("CMakeLists.txt").exists() {
-        return "cpp".into();
-    }
-    if root.join("pyproject.toml").exists()
-        || root.join("requirements.txt").exists()
-        || root.join("setup.py").exists()
-    {
-        return "python".into();
-    }
-    if let Ok(entries) = fs::read_dir(root) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_file()
-                && path
-                    .extension()
-                    .map(|ext| ext.eq_ignore_ascii_case("py"))
-                    .unwrap_or(false)
-            {
-                return "python".into();
-            }
+    for (file, kind) in [
+        ("Cargo.toml", "rust"),
+        ("CMakeLists.txt", "cpp"),
+        ("go.mod", "go"),
+        ("tsconfig.json", "typescript"),
+        ("package.json", "javascript"),
+        ("pyproject.toml", "python"),
+        ("requirements.txt", "python"),
+        ("setup.py", "python"),
+        ("build.gradle.kts", "kotlin"),
+        ("pom.xml", "java"),
+    ] {
+        if root.join(file).is_file() {
+            return kind.into();
         }
     }
-    "unknown".into()
+    let detected = crate::launcher_projects::languages(root);
+    for kind in [
+        "csharp",
+        "python",
+        "kotlin",
+        "java",
+        "rust",
+        "cpp",
+        "c",
+        "typescript",
+        "javascript",
+        "go",
+    ] {
+        if detected.iter().any(|language| language == kind) {
+            // Both C and C++ use the existing CMake build and debugging pipeline.
+            return if kind == "c" { "cpp" } else { kind }.into();
+        }
+    }
+    detected
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| "unknown".into())
 }
 
-#[tauri::command]
-pub fn detect_project(root: String) -> Result<ProjectInfo, String> {
-    let path = Path::new(&root);
-    if !path.is_dir() {
-        return Err("Project folder not found.".into());
-    }
-    let kind = detect_kind(path);
-    let venv = find_venv(path);
+fn detect_project_blocking(root: String) -> Result<ProjectInfo, String> {
+    let path = crate::storage::directory(&root)?;
+    let kind = detect_kind(&path);
+    let venv = find_venv(&path);
     let executable = match kind.as_str() {
-        "rust" => rust_executable(path),
-        "cpp" => cpp_executable(path),
+        "rust" => rust_executable(&path),
+        "cpp" => cpp_executable(&path),
         _ => None,
     };
     Ok(ProjectInfo {
         kind,
         name: path
             .file_name()
-            .map(|name| name.to_string_lossy().to_string())
-            .unwrap_or_else(|| root.clone()),
-        path: root.clone(),
+            .unwrap_or(path.as_os_str())
+            .to_string_lossy()
+            .into(),
+        path: crate::open_paths_core::display_path(&path),
         venv: venv.as_ref().map(|(dir, _)| dir.clone()),
         python: venv.map(|(_, python)| python),
         executable,
     })
 }
 
-fn sanitize_identifier(name: &str) -> String {
-    let mut out = String::new();
-    for ch in name.chars() {
-        if ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' {
-            out.push(ch);
-        } else if ch == ' ' {
-            out.push('_');
-        }
-    }
-    if out.is_empty() {
-        "project".into()
-    } else if out.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) {
-        format!("p_{out}")
-    } else {
-        out
-    }
-}
-
-fn validate_name(name: &str) -> Result<(), String> {
-    let trimmed = name.trim();
-    if trimmed.is_empty() {
-        return Err("Project name cannot be empty.".into());
-    }
-    if trimmed.contains('/') || trimmed.contains('\\') || trimmed.contains("..") {
-        return Err("Project name cannot contain path separators.".into());
-    }
-    Ok(())
+#[tauri::command]
+pub async fn detect_project(root: String) -> Result<ProjectInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || detect_project_blocking(root))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 fn venv_python_path(root: &Path) -> PathBuf {
@@ -220,7 +211,10 @@ fn venv_python_path(root: &Path) -> PathBuf {
 }
 
 fn spawn_venv(root: &Path, python: &str) -> Result<(), String> {
-    let mut cmd = command(python, &["-m".to_string(), "venv".to_string(), ".venv".to_string()]);
+    let mut cmd = command(
+        python,
+        &["-m".to_string(), "venv".to_string(), ".venv".to_string()],
+    );
     cmd.current_dir(root);
     let output = cmd
         .output()
@@ -237,78 +231,12 @@ fn create_project_blocking(
     name: String,
     python_path: Option<String>,
 ) -> Result<String, String> {
-    validate_name(&name)?;
-    let parent_path = Path::new(&parent);
-    if !parent_path.is_dir() {
-        return Err("Parent folder not found.".into());
+    let path = crate::project_templates::create(&parent, name.trim(), &kind, false)?;
+    if kind == "python" {
+        let python = python_path.unwrap_or_else(|| "python".into());
+        let _ = spawn_venv(Path::new(&path), &python);
     }
-    let root = parent_path.join(name.trim());
-    if root.exists() {
-        return Err("A folder with this name already exists.".into());
-    }
-    fs::create_dir_all(&root).map_err(|e| format!("Project folder could not be created: {e}"))?;
-    let ident = sanitize_identifier(name.trim());
-
-    match kind.as_str() {
-        "rust" => {
-            fs::create_dir_all(root.join("src")).map_err(|e| e.to_string())?;
-            fs::write(
-                root.join("Cargo.toml"),
-                format!(
-                    "[package]\nname = \"{ident}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n"
-                ),
-            )
-            .map_err(|e| e.to_string())?;
-            fs::write(
-                root.join("src").join("main.rs"),
-                format!(
-                    "fn main() {{\n    println!(\"Merhaba, {ident}!\");\n}}\n"
-                ),
-            )
-            .map_err(|e| e.to_string())?;
-            fs::write(root.join(".gitignore"), "/target\n").map_err(|e| e.to_string())?;
-        }
-        "cpp" => {
-            fs::create_dir_all(root.join("src")).map_err(|e| e.to_string())?;
-            fs::write(
-                root.join("CMakeLists.txt"),
-                format!(
-                    "cmake_minimum_required(VERSION 3.16)\n\
-                     project({ident} LANGUAGES CXX)\n\n\
-                     set(CMAKE_CXX_STANDARD 17)\n\
-                     set(CMAKE_CXX_STANDARD_REQUIRED ON)\n\
-                     set(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n\
-                     set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${{CMAKE_BINARY_DIR}}/bin)\n\n\
-                     add_executable({ident} src/main.cpp)\n"
-                ),
-            )
-            .map_err(|e| e.to_string())?;
-            fs::write(
-                root.join("src").join("main.cpp"),
-                "#include <iostream>\n\nint main() {\n    std::cout << \"Merhaba, ZenIDE!\" << std::endl;\n    return 0;\n}\n",
-            )
-            .map_err(|e| e.to_string())?;
-            fs::write(root.join(".gitignore"), "build/\n").map_err(|e| e.to_string())?;
-        }
-        "python" => {
-            fs::write(
-                root.join("main.py"),
-                "def main():\n    print(\"Merhaba, ZenIDE!\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
-            )
-            .map_err(|e| e.to_string())?;
-            fs::write(root.join("requirements.txt"), "").map_err(|e| e.to_string())?;
-            fs::write(
-                root.join(".gitignore"),
-                ".venv/\n__pycache__/\n*.pyc\n",
-            )
-            .map_err(|e| e.to_string())?;
-            let python = python_path.unwrap_or_else(|| "python".into());
-            let _ = spawn_venv(&root, &python);
-        }
-        _ => return Err("Unknown project type.".into()),
-    }
-
-    Ok(root.to_string_lossy().to_string())
+    Ok(path)
 }
 
 #[tauri::command]
@@ -349,4 +277,36 @@ pub async fn create_venv(root: String, python_path: String) -> Result<String, St
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn launcher_templates_are_detected_by_the_existing_ide() {
+        let dir = crate::storage::test_dir("project-detection");
+        for language in [
+            "rust",
+            "c",
+            "cpp",
+            "csharp",
+            "python",
+            "java",
+            "javascript",
+            "typescript",
+            "go",
+            "kotlin",
+        ] {
+            let path = crate::project_templates::create(
+                &crate::open_paths_core::display_path(&dir),
+                language,
+                language,
+                false,
+            )
+            .unwrap();
+            let info = detect_project_blocking(path).unwrap();
+            assert_eq!(info.kind, if language == "c" { "cpp" } else { language });
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
 }

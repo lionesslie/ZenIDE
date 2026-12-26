@@ -56,7 +56,7 @@ export function getCommands(): AppCommand[] {
     {
       id: "file.open-folder",
       category: "File",
-      title: "Open Folder…",
+      title: "Open Project…",
       run: openFolder,
     },
     {
@@ -65,6 +65,13 @@ export function getCommands(): AppCommand[] {
       title: "New Project…",
       keybinding: binding("new_project"),
       run: () => runAction("new_project"),
+    },
+    {
+      id: "file.close-project",
+      category: "File",
+      title: "Close Project",
+      enabled: hasWorkspace,
+      run: () => runAction("close_project"),
     },
     {
       id: "file.save",

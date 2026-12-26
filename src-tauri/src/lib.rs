@@ -1,21 +1,28 @@
 mod config;
-mod dap;
 mod discord;
 mod fs_ops;
 #[path = "git_native.rs"]
 mod git;
-mod language_core;
 mod languages;
+mod launcher_projects;
+mod lifecycle;
 mod lsp;
 mod open_paths;
-mod open_paths_core;
 mod process;
-mod program_discovery;
+mod project_templates;
 mod projects;
 mod pty;
-mod replace;
 mod tool_discovery;
-mod workspace;
+mod updates;
+
+// Related services retain their crate-level module names after consolidation.
+pub(crate) use config::storage;
+pub(crate) use fs_ops::replace;
+pub(crate) use fs_ops::workspace;
+pub(crate) use languages::language_core;
+pub(crate) use lsp::dap;
+pub(crate) use open_paths::open_paths_core;
+pub(crate) use tool_discovery::program_discovery;
 
 use tauri::Manager;
 
@@ -23,16 +30,69 @@ pub fn run() {
     // Avoid GBM buffer creation failures on some Linux/Wayland setups.
     std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     std::env::set_var("GDK_BACKEND", "x11,wayland");
-    let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
-            open_paths::enqueue(app, args.into_iter().skip(1), std::path::Path::new(&cwd));
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--write-update-manifest") {
+        let result = args
+            .get(1)
+            .ok_or_else(|| "Provide the signed installer or AppImage path.".to_string())
+            .and_then(|artifact| {
+                updates::write_manifest(
+                    std::path::Path::new(artifact),
+                    args.get(2).map(String::as_str),
+                    args.get(3).map(String::as_str).unwrap_or("stable"),
+                )
+            });
+        if let Err(error) = result {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    let startup = lifecycle::parse(&args, &std::env::current_dir().unwrap_or_default());
+    let mut context = tauri::generate_context!();
+    if let Some(profile) = storage::dev_profile() {
+        for window in &mut context.config_mut().app.windows {
+            window.data_directory = Some(profile.join("webview"));
+        }
+    }
+    let updater = context
+        .config_mut()
+        .plugins
+        .0
+        .entry("updater".into())
+        .or_insert_with(|| serde_json::json!({}));
+    updater["pubkey"] = serde_json::json!(include_str!("../updater.pub").trim());
+    let mut builder = tauri::Builder::default();
+    if startup.launcher {
+        let window = &mut context.config_mut().app.windows[0];
+        window.width = 1000.0;
+        window.height = 680.0;
+        window.min_width = Some(780.0);
+        window.min_height = Some(540.0);
+        window.title = "ZenIDE — Projects".into();
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            lifecycle::acknowledge_existing(
+                app,
+                &args.into_iter().skip(1).collect::<Vec<_>>(),
+                std::path::Path::new(&cwd),
+            );
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
                 let _ = window.unminimize();
                 let _ = window.set_focus();
             }
-        }))
+        }));
+    }
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_updater::Builder::new()
+                .pubkey(include_str!("../updater.pub").trim())
+                .build(),
+        )
+        .manage(lifecycle::Lifecycle::new(startup))
+        .manage(project_templates::CloneState::default())
+        .manage(updates::UpdateState::default())
         .manage(open_paths::OpenPaths::default())
         .manage(pty::PtyState::default())
         .manage(process::ProcState::default())
@@ -43,15 +103,16 @@ pub fn run() {
         .manage(fs_ops::SearchIndexState::default())
         .manage(workspace::WorkspaceWatchState::default())
         .setup(|app| {
+            lifecycle::register(&app.state::<lifecycle::Lifecycle>())
+                .map_err(std::io::Error::other)?;
+            let files = app.state::<lifecycle::Lifecycle>().startup.files.clone();
             open_paths::enqueue(
                 app.handle(),
-                std::env::args().skip(1),
+                files,
                 &std::env::current_dir().unwrap_or_default(),
             );
-            if let Err(err) = config::init(app.handle()) {
-                eprintln!("ZenIDE config initialization failed: {err}");
-            }
-            discord::start(app.state::<discord::DiscordState>().inner());
+            config::init(app.handle()).map_err(std::io::Error::other)?;
+            discord::start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -60,6 +121,27 @@ pub fn run() {
             config::save_config,
             config::reload_config,
             discord::discord_update,
+            discord::discord_status,
+            lifecycle::startup_context,
+            lifecycle::launcher_ready,
+            lifecycle::ide_ready,
+            lifecycle::ide_init_failed,
+            lifecycle::launch_project,
+            lifecycle::close_project,
+            launcher_projects::launcher_projects,
+            launcher_projects::launcher_pin_project,
+            launcher_projects::launcher_remove_project,
+            launcher_projects::launcher_discover_projects,
+            launcher_projects::launcher_import_projects,
+            project_templates::project_templates,
+            project_templates::project_tools,
+            project_templates::open_tool_guide,
+            project_templates::launcher_create_project,
+            project_templates::launcher_clone_project,
+            project_templates::cancel_clone,
+            updates::check_updates,
+            updates::install_update,
+            updates::update_preferences,
             fs_ops::list_dir,
             fs_ops::read_file,
             fs_ops::read_image,
@@ -118,7 +200,8 @@ pub fn run() {
             git::github_status,
             git::github_disconnect,
         ])
-        .build(tauri::generate_context!())
+        .on_window_event(lifecycle::handle_close)
+        .build(context)
         .expect("error while building ZenIDE");
 
     app.run(|handle, event| {
@@ -131,7 +214,8 @@ pub fn run() {
             open_paths::enqueue(handle, paths, &std::env::current_dir().unwrap_or_default());
         }
         if let tauri::RunEvent::Exit = event {
-            discord::shutdown(handle.state::<discord::DiscordState>().inner());
+            discord::shutdown(handle);
+            lifecycle::unregister(&handle.state::<lifecycle::Lifecycle>());
             lsp::shutdown(handle);
             dap::shutdown(handle);
             pty::shutdown(handle);

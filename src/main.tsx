@@ -1,29 +1,12 @@
+import { invoke } from "@tauri-apps/api/core";
 import { createRoot } from "react-dom/client";
-import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
-import jsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
-import cssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";
-import htmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
-import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
-import App from "./App";
 import "./styles.css";
-
-(self as any).MonacoEnvironment = {
-  getWorker(_workerId: string, label: string) {
-    if (label === "json") return new jsonWorker();
-    if (label === "css" || label === "scss" || label === "less") {
-      return new cssWorker();
-    }
-    if (label === "html" || label === "handlebars" || label === "razor") {
-      return new htmlWorker();
-    }
-    if (label === "typescript" || label === "javascript") {
-      return new tsWorker();
-    }
-    return new editorWorker();
-  },
-};
 
 const container = document.getElementById("root");
 if (container) {
-  createRoot(container).render(<App />);
+  const entry = ("__TAURI_INTERNALS__" in window ? invoke<{launcher:boolean}>("startup_context") : Promise.resolve({launcher:new URLSearchParams(window.location.search).get("view")==="launcher"})).then(({launcher}) => launcher ? import("./launcher/Launcher").then((module) => module.mountLauncher(container)) : import("./ideEntry").then((module) => module.mountIde(container)));
+  void entry.catch((error) => {
+    createRoot(container).render(<div className="empty-panel"><h2>ZenIDE could not initialize</h2><p>{String(error)}</p><button className="primary-button" onClick={() => window.location.reload()}>Retry</button></div>);
+    if ("__TAURI_INTERNALS__" in window) void invoke("ide_init_failed", {error:String(error)}).catch(() => undefined);
+  });
 }

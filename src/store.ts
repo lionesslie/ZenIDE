@@ -1,3 +1,4 @@
+import { startupContext } from "./launcher/api";
 import { create } from "zustand";
 import * as api from "./api";
 import { defaultConfig } from "./config";
@@ -338,22 +339,27 @@ export const useStore = create<AppState>((set, get) => ({
       set({ configPath, home });
     } catch (error) {
       console.error("Config could not be loaded", error);
+      throw error;
     }
     const recent = readRecent();
-    set({ recent, ready: true });
-    const last = localStorage.getItem("zenide.lastWorkspace");
+    set({ recent });
+    const startup = await startupContext();
+    const last = startup.project;
     if (last) {
       try {
         const exists = await api.pathExists(last);
         if (!exists) {
           localStorage.removeItem("zenide.lastWorkspace");
-          return;
+          throw new Error("The project directory no longer exists.");
         }
         await get().setWorkspace(last);
-      } catch {
+          if (!get().project) throw new Error("The project could not be initialized.");
+      } catch (error) {
         localStorage.removeItem("zenide.lastWorkspace");
+        throw error;
       }
     }
+    set({ ready: true });
   },
 
   applyConfig: (config) => {

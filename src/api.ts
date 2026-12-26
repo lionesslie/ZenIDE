@@ -36,17 +36,9 @@ export const getConfigPath = () => call<string>("get_config_path");
 export const saveConfig = (config: ZenConfig) =>
   call<void>("save_config", { config });
 export const reloadConfig = () => call<ZenConfig>("reload_config");
-
-export interface DiscordContext {
-  project: string | null;
-  file: string | null;
-  language: string | null;
-  task: string | null;
-  debug_active: boolean;
-  debug_paused: boolean;
-}
-export const discordUpdate = (context: DiscordContext | null) =>
-  call<void>("discord_update", { context });
+export const discordUpdate = (file: string | null, language: string | null, debugging: boolean) =>
+  call<void>("discord_update", { file, language, debugging });
+export const discordStatus = () => call<{ state: string; message: string }>("discord_status");
 
 export const listDir = (path: string) =>
   call<FileEntry[]>("list_dir", { path });

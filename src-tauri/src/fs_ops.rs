@@ -559,3 +559,328 @@ fn search_in_files_blocking(
     }
     Ok(results)
 }
+
+// replace: kept in its original namespace.
+pub(crate) mod replace {
+    use serde::{Deserialize, Serialize};
+    use std::collections::HashMap;
+    use std::fs;
+
+    #[derive(Deserialize)]
+    pub struct ReplaceOverride {
+        path: String,
+        content: String,
+    }
+
+    #[derive(Serialize)]
+    pub struct ReplacedFile {
+        path: String,
+        content: Option<String>,
+    }
+
+    #[derive(Serialize)]
+    pub struct ReplaceError {
+        path: String,
+        message: String,
+    }
+
+    #[derive(Serialize)]
+    pub struct ReplaceBatchResult {
+        files: usize,
+        occurrences: usize,
+        changed: Vec<ReplacedFile>,
+        errors: Vec<ReplaceError>,
+    }
+
+    fn replace_literal(
+        text: &str,
+        query: &str,
+        replacement: &str,
+        case_sensitive: bool,
+    ) -> (String, usize) {
+        if query.is_empty() {
+            return (text.to_owned(), 0);
+        }
+        if case_sensitive {
+            let count = text.matches(query).count();
+            return if count == 0 {
+                (text.to_owned(), 0)
+            } else {
+                (text.replace(query, replacement), count)
+            };
+        }
+
+        let mut result = String::with_capacity(text.len());
+        let mut from = 0;
+        let mut count = 0;
+        if query.is_ascii() {
+            let haystack = text.as_bytes();
+            let needle = query.as_bytes();
+            let mut at = 0;
+            while at + needle.len() <= haystack.len() {
+                if haystack[at..at + needle.len()].eq_ignore_ascii_case(needle) {
+                    result.push_str(&text[from..at]);
+                    result.push_str(replacement);
+                    at += needle.len();
+                    from = at;
+                    count += 1;
+                } else {
+                    at += 1;
+                }
+            }
+        } else {
+            let needle = query.to_lowercase();
+            let width = query.chars().count();
+            for (at, _) in text.char_indices() {
+                if at < from {
+                    continue;
+                }
+                let Some(end) = text[at..]
+                    .char_indices()
+                    .nth(width)
+                    .map(|(offset, _)| at + offset)
+                    .or_else(|| (text[at..].chars().count() == width).then_some(text.len()))
+                else {
+                    break;
+                };
+                if text[at..end].to_lowercase() == needle {
+                    result.push_str(&text[from..at]);
+                    result.push_str(replacement);
+                    from = end;
+                    count += 1;
+                }
+            }
+        }
+        if count == 0 {
+            return (text.to_owned(), 0);
+        }
+        result.push_str(&text[from..]);
+        (result, count)
+    }
+
+    fn replace_batch(
+        paths: Vec<String>,
+        query: String,
+        replacement: String,
+        case_sensitive: bool,
+        overrides: Vec<ReplaceOverride>,
+    ) -> ReplaceBatchResult {
+        let overrides: HashMap<String, String> = overrides
+            .into_iter()
+            .map(|item| (item.path, item.content))
+            .collect();
+        let mut result = ReplaceBatchResult {
+            files: 0,
+            occurrences: 0,
+            changed: Vec::new(),
+            errors: Vec::new(),
+        };
+        if query.is_empty() {
+            return result;
+        }
+        for path in paths {
+            let source = match overrides.get(&path) {
+                Some(content) => content.clone(),
+                None => match fs::metadata(&path).and_then(|meta| {
+                    if meta.len() > 10 * 1024 * 1024 {
+                        Err(std::io::Error::other("File exceeds 10 MB"))
+                    } else {
+                        fs::read(&path)
+                    }
+                }) {
+                    Ok(bytes) => String::from_utf8_lossy(&bytes)
+                        .trim_start_matches('\u{feff}')
+                        .to_owned(),
+                    Err(error) => {
+                        result.errors.push(ReplaceError {
+                            path,
+                            message: error.to_string(),
+                        });
+                        continue;
+                    }
+                },
+            };
+            let (next, count) = replace_literal(&source, &query, &replacement, case_sensitive);
+            if count == 0 {
+                continue;
+            }
+            if let Err(error) = fs::write(&path, &next) {
+                result.errors.push(ReplaceError {
+                    path,
+                    message: error.to_string(),
+                });
+                continue;
+            }
+            let content = overrides.contains_key(&path).then_some(next);
+            result.changed.push(ReplacedFile { path, content });
+            result.files += 1;
+            result.occurrences += count;
+        }
+        result
+    }
+
+    #[tauri::command]
+    pub async fn replace_in_files(
+        paths: Vec<String>,
+        query: String,
+        replacement: String,
+        case_sensitive: bool,
+        overrides: Vec<ReplaceOverride>,
+    ) -> Result<ReplaceBatchResult, String> {
+        tauri::async_runtime::spawn_blocking(move || {
+            replace_batch(paths, query, replacement, case_sensitive, overrides)
+        })
+        .await
+        .map_err(|error| error.to_string())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::replace_literal;
+
+        #[test]
+        fn replaces_plain_text_without_interpreting_patterns() {
+            assert_eq!(
+                replace_literal("a.b A.B a.b", "a.b", "x", false),
+                ("x x x".into(), 3)
+            );
+            assert_eq!(replace_literal("aaaa", "aa", "b", true), ("bb".into(), 2));
+        }
+
+        #[test]
+        fn replaces_unicode_without_corrupting_text() {
+            assert_eq!(
+                replace_literal("Café café", "café", "tea", false),
+                ("tea tea".into(), 2)
+            );
+            assert_eq!(
+                replace_literal("ö A ö", "a", "x", false),
+                ("ö x ö".into(), 1)
+            );
+        }
+    }
+}
+
+// workspace: kept in its original namespace.
+pub(crate) mod workspace {
+    use notify::{event::ModifyKind, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+    use serde::Serialize;
+    use std::path::{Path, PathBuf};
+    use std::sync::mpsc::Receiver;
+    use std::sync::Mutex;
+    use std::time::Duration;
+    use tauri::{AppHandle, Emitter, Manager, State};
+
+    #[derive(Default)]
+    pub struct WorkspaceWatchState {
+        watcher: Mutex<Option<RecommendedWatcher>>,
+    }
+
+    #[derive(Clone, Serialize)]
+    pub struct FsChanged {
+        pub path: String,
+        pub root: String,
+        pub structure_changed: bool,
+    }
+
+    fn is_ignored(path: &Path) -> bool {
+        path.components().any(|component| {
+            matches!(component.as_os_str().to_str(), Some(name) if matches!(
+                name,
+                ".git"
+                    | "node_modules"
+                    | "target"
+                    | "dist"
+                    | ".venv"
+                    | "venv"
+                    | "__pycache__"
+                    | ".idea"
+                    | ".vscode"
+            ))
+        })
+    }
+
+    fn is_relevant(event: &Event) -> bool {
+        matches!(
+            event.kind,
+            EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)
+        ) && event.paths.iter().any(|path| !is_ignored(path))
+    }
+
+    fn listen(app: AppHandle, root: PathBuf, receiver: Receiver<notify::Result<Event>>) {
+        std::thread::spawn(move || {
+            let root_string = root.to_string_lossy().to_string();
+            while let Ok(result) = receiver.recv() {
+                let Ok(event) = result else { continue };
+                if !is_relevant(&event) {
+                    continue;
+                }
+                let mut changed_structure = matches!(
+                    event.kind,
+                    EventKind::Create(_)
+                        | EventKind::Remove(_)
+                        | EventKind::Modify(ModifyKind::Name(_))
+                );
+                let path = event
+                    .paths
+                    .first()
+                    .map(|value| value.to_string_lossy().to_string())
+                    .unwrap_or_else(|| root_string.clone());
+                // A single save usually produces several notify events. Coalesce them
+                // so the explorer is refreshed once with the final state on disk.
+                while let Ok(next) = receiver.try_recv() {
+                    if let Ok(next) = next {
+                        changed_structure |= is_relevant(&next)
+                            && matches!(
+                                next.kind,
+                                EventKind::Create(_)
+                                    | EventKind::Remove(_)
+                                    | EventKind::Modify(ModifyKind::Name(_))
+                            );
+                    }
+                }
+                if changed_structure {
+                    app.state::<crate::fs_ops::SearchIndexState>().invalidate();
+                }
+                std::thread::sleep(Duration::from_millis(90));
+                let _ = app.emit(
+                    "fs-changed",
+                    FsChanged {
+                        path,
+                        root: root_string.clone(),
+                        structure_changed: changed_structure,
+                    },
+                );
+            }
+        });
+    }
+
+    #[tauri::command]
+    pub fn watch_workspace(
+        path: String,
+        app: AppHandle,
+        state: State<'_, WorkspaceWatchState>,
+    ) -> Result<(), String> {
+        app.state::<crate::fs_ops::SearchIndexState>().invalidate();
+        // Drop the previous watcher so only the active workspace is observed.
+        if let Some(previous) = state.watcher.lock().unwrap().take() {
+            drop(previous);
+        }
+
+        let root = PathBuf::from(&path);
+        if path.trim().is_empty() || !root.is_dir() {
+            return Ok(());
+        }
+
+        let (sender, receiver) = std::sync::mpsc::channel::<notify::Result<Event>>();
+        let mut watcher = notify::recommended_watcher(sender)
+            .map_err(|error| format!("File watcher could not be created: {error}"))?;
+        watcher
+            .watch(&root, RecursiveMode::Recursive)
+            .map_err(|error| format!("Workspace could not be watched: {error}"))?;
+
+        *state.watcher.lock().unwrap() = Some(watcher);
+        listen(app, root, receiver);
+        Ok(())
+    }
+}

@@ -8,9 +8,9 @@ import { lspManager } from "../lsp/LspManager";
 import { baseName, pathKey, relativePath } from "../utils/path";
 import { runAction } from "../actions";
 import { CloseIcon, FileIcon, PlusIcon } from "./Icons";
-import { ImagePreview } from "./ImagePreview";
-import { Welcome } from "./Welcome";
-import { Breadcrumbs } from "./Breadcrumbs";
+import { ImagePreview } from "./EditorViews";
+import { Welcome } from "./EditorViews";
+import { Breadcrumbs } from "./EditorViews";
 import { useTabReorder } from "../editor/useTabReorder";
 
 export function EditorArea() {

@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { useStore } from "../store";
 import type { BottomTab } from "../types";
 import { TerminalPanel } from "./TerminalPanel";
-import { OutputPanel } from "./OutputPanel";
-import { ProblemsPanel } from "./ProblemsPanel";
-import { DebugConsole } from "./DebugConsole";
+import { OutputPanel } from "./PanelViews";
+import { ProblemsPanel } from "./PanelViews";
+import { DebugConsole } from "./PanelViews";
 import { CloseIcon, ErrorIcon } from "./Icons";
 
 export function BottomPanel() {

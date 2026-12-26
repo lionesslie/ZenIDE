@@ -1,3 +1,7 @@
+import { emit } from "../bus";
+import { discordStatus } from "../api";
+import { startupContext } from "../launcher/api";
+import { WindowControls } from "./WindowControls";
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import iconUrl from "../assets/icon.png";
@@ -10,11 +14,7 @@ import {
 import {
   BugIcon,
   BuildIcon,
-  CloseIcon,
-  MaximizeIcon,
-  MinimizeIcon,
   PlayIcon,
-  RestoreIcon,
   SaveIcon,
   SettingsIcon,
   TerminalIcon,
@@ -31,7 +31,6 @@ interface MenuItem {
 
 export function MenuBar() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
-  const [maximized, setMaximized] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const keybindings = useStore((state) => state.config.keybindings);
   const projectKind = useStore((state) => state.project?.kind ?? "unknown");
@@ -46,26 +45,6 @@ export function MenuBar() {
     };
     window.addEventListener("mousedown", close);
     return () => window.removeEventListener("mousedown", close);
-  }, []);
-
-  useEffect(() => {
-    const appWindow = getCurrentWindow();
-    let disposed = false;
-    let unlisten: (() => void) | undefined;
-    const sync = () => {
-      void appWindow.isMaximized().then((value) => {
-        if (!disposed) setMaximized(value);
-      });
-    };
-    sync();
-    void appWindow.onResized(sync).then((stop) => {
-      if (disposed) stop();
-      else unlisten = stop;
-    });
-    return () => {
-      disposed = true;
-      unlisten?.();
-    };
   }, []);
 
   const shortcut = (action: string) => keybindings[action] ?? "";
@@ -87,8 +66,9 @@ export function MenuBar() {
     {
       label: "File",
       items: [
-        { label: "Open Folder…", action: "open_folder", shortcut: shortcut("open_folder") },
+        { label: "Open Project…", action: "open_folder", shortcut: shortcut("open_folder") },
         { label: "New Project…", action: "new_project", shortcut: shortcut("new_project") },
+        { label: "Close Project", action: "close_project" },
         { separator: true },
         { label: "Save", action: "save", shortcut: shortcut("save") },
         { label: "Save All", action: "save_all", shortcut: shortcut("save_all") },
@@ -166,8 +146,10 @@ export function MenuBar() {
     {
       label: "Help",
       items: [
+        { label: "Check for Updates", onClick: () => emit("show-updates") },
+        { label: "Discord Presence Status", onClick: () => { void discordStatus().then(status => useStore.getState().toast(status.message, status.state === "error" ? "error" : "info")).catch(error => useStore.getState().toast(String(error), "error")); } },
         { label: "Open Config File", onClick: openConfigFile },
-        { label: "About", onClick: () => useStore.getState().toast("ZenIDE 0.1.0 — a minimal, cross-platform IDE", "info") },
+        { label: "About", onClick: () => { void startupContext().then(context => useStore.getState().toast(`ZenIDE ${context.version} - a cross-platform IDE`, "info")).catch(error => useStore.getState().toast(String(error), "error")); } },
       ],
     },
   ];
@@ -246,22 +228,7 @@ export function MenuBar() {
         <button className="icon-button" title="Settings (Ctrl+,)" onClick={() => useStore.getState().setSettingsOpen(true)}>
           <SettingsIcon size={15} />
         </button>
-        <div className="window-controls">
-          <button className="icon-button window-control" title="Minimize" aria-label="Minimize" onClick={() => void appWindow.minimize()}>
-            <MinimizeIcon size={13} />
-          </button>
-          <button
-            className="icon-button window-control"
-            title={maximized ? "Restore" : "Maximize"}
-            aria-label={maximized ? "Restore" : "Maximize"}
-            onClick={() => void appWindow.toggleMaximize()}
-          >
-            {maximized ? <RestoreIcon size={13} /> : <MaximizeIcon size={13} />}
-          </button>
-          <button className="icon-button window-control window-close" title="Close" aria-label="Close" onClick={() => void appWindow.close()}>
-            <CloseIcon size={13} />
-          </button>
-        </div>
+        <WindowControls />
       </div>
     </div>
   );

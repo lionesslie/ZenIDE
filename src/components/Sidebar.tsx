@@ -9,7 +9,6 @@ import { DebugPanel } from "./DebugPanel";
 import { PythonPanel } from "./PythonPanel";
 import {
   CloseIcon,
-  FolderOpenIcon,
   NewFileIcon,
   NewFolderIcon,
   RefreshIcon,
@@ -18,7 +17,6 @@ import {
 import {
   createFileIn,
   createFolderIn,
-  openFolder,
 } from "../actions";
 
 const titles: Record<string, string> = {
@@ -101,13 +99,6 @@ export function Sidebar() {
           <span className="workspace-name">
             {workspace.split(/[\\/]/).filter(Boolean).pop()}
           </span>
-          <button
-            className="icon-button small"
-            title="Open another folder"
-            onClick={() => void openFolder()}
-          >
-            <FolderOpenIcon size={14} />
-          </button>
         </div>
       )}
       <div className="sidebar-body">

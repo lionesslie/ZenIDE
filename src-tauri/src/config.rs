@@ -425,10 +425,7 @@ fn write_config(path: &PathBuf, config: &ZenConfig) -> Result<(), String> {
 }
 
 pub fn init(app: &AppHandle) -> Result<(), String> {
-    let dir = app
-        .path()
-        .app_config_dir()
-        .map_err(|e| format!("Config folder not found: {e}"))?;
+    let dir = crate::storage::config_dir()?;
     fs::create_dir_all(&dir).map_err(|e| format!("Config folder could not be created: {e}"))?;
     let path = dir.join("zenide.config.toml");
 
@@ -521,4 +518,209 @@ pub fn reload_config(
     *state.config.lock().unwrap() = config.clone();
     let _ = app.emit("config-changed", config.clone());
     Ok(config)
+}
+
+// storage: kept in its original namespace.
+pub(crate) mod storage {
+    use serde::{de::DeserializeOwned, Serialize};
+    use std::{
+        fs::{self, File, OpenOptions},
+        io::Write,
+        path::{Path, PathBuf},
+    };
+
+    pub fn config_dir() -> Result<PathBuf, String> {
+        let root = match dev_profile() {
+            Some(root) => root,
+            None => dirs::config_dir()
+                .ok_or("Application configuration directory is unavailable.")?
+                .join("com.zenide.ide"),
+        };
+        fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+        Ok(root)
+    }
+
+    pub fn dev_profile() -> Option<PathBuf> {
+        #[cfg(debug_assertions)]
+        {
+            std::env::var_os("ZENIDE_DEV_PROFILE")
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from)
+        }
+        #[cfg(not(debug_assertions))]
+        {
+            None
+        }
+    }
+
+    pub fn token() -> Result<String, String> {
+        let mut bytes = [0u8; 32];
+        getrandom::getrandom(&mut bytes).map_err(|e| e.to_string())?;
+        Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+    }
+
+    pub fn lock(path: &Path) -> Result<File, String> {
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path)
+            .map_err(|e| e.to_string())?;
+        file.lock().map_err(|e| e.to_string())?;
+        Ok(file)
+    }
+
+    // Shared by every IDE process; an installer takes this lock exclusively.
+    pub fn runtime_guard(exclusive: bool) -> Result<File, String> {
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(config_dir()?.join("runtime.lock"))
+            .map_err(|e| e.to_string())?;
+        let result = if exclusive {
+            file.try_lock()
+        } else {
+            file.try_lock_shared()
+        };
+        result.map_err(|_| {
+            if exclusive {
+            "Close all project windows before installing an update."
+        } else {
+            "ZenIDE is installing an update. Open the project again after installation finishes."
+        }
+        .to_string()
+        })?;
+        Ok(file)
+    }
+
+    pub fn read<T: DeserializeOwned + Default>(path: &Path) -> Result<T, String> {
+        match fs::read(path) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|e| format!("Cannot read {}: {e}", path.display())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(T::default()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    pub fn write<T: Serialize>(path: &Path, data: &T) -> Result<(), String> {
+        let parent = path.parent().ok_or("Invalid settings path")?;
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        let tmp = parent.join(format!(".zenide-{}.tmp", token()?));
+        let result = (|| {
+            let mut file = OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .open(&tmp)
+                .map_err(|e| e.to_string())?;
+            let bytes = serde_json::to_vec_pretty(data).map_err(|e| e.to_string())?;
+            file.write_all(&bytes)
+                .and_then(|_| file.sync_all())
+                .map_err(|e| e.to_string())?;
+            drop(file);
+            fs::rename(&tmp, path).map_err(|e| e.to_string())
+        })();
+        if result.is_err() {
+            let _ = fs::remove_file(tmp);
+        }
+        result
+    }
+
+    pub fn directory(path: &str) -> Result<PathBuf, String> {
+        let path =
+            fs::canonicalize(path).map_err(|e| format!("Project directory is unavailable: {e}"))?;
+        if !path.is_dir() {
+            return Err("Select a project directory, not a file.".into());
+        }
+        fs::read_dir(&path).map_err(|e| format!("Project directory cannot be read: {e}"))?;
+        Ok(path)
+    }
+
+    pub fn key(path: &str) -> String {
+        let normalized = path.replace('\\', "/");
+        if cfg!(windows) {
+            normalized.to_lowercase()
+        } else {
+            normalized
+        }
+    }
+
+    /// Only for fresh operation-owned staging directories and native test fixtures.
+    pub fn remove_owned_dir(path: &Path) -> Result<(), String> {
+        if !path.exists() {
+            return Ok(());
+        }
+        let name = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .ok_or("Invalid staging directory")?;
+        if !(name.starts_with(".zenide-create-")
+            || name.starts_with(".zenide-clone-")
+            || cfg!(test) && name.starts_with("zenide-"))
+        {
+            return Err("Refusing to clean a directory not owned by the operation.".into());
+        }
+        let metadata = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
+        if metadata.file_type().is_symlink() || !metadata.is_dir() {
+            return Err("Refusing to follow a replaced staging directory.".into());
+        }
+        let parent = path
+            .parent()
+            .ok_or("Invalid staging parent")?
+            .canonicalize()
+            .map_err(|e| e.to_string())?;
+        let root = path.canonicalize().map_err(|e| e.to_string())?;
+        if root.parent() != Some(parent.as_path()) {
+            return Err("Staging directory escaped its parent.".into());
+        }
+        #[cfg(windows)]
+        for entry in walkdir::WalkDir::new(&root).follow_links(false) {
+            let entry = entry.map_err(|e| e.to_string())?;
+            if entry.file_type().is_file() {
+                let mut permissions = entry.metadata().map_err(|e| e.to_string())?.permissions();
+                if permissions.readonly() {
+                    permissions.set_readonly(false);
+                    fs::set_permissions(entry.path(), permissions).map_err(|e| e.to_string())?;
+                }
+            }
+        }
+        fs::remove_dir_all(root).map_err(|e| e.to_string())
+    }
+
+    #[cfg(test)]
+    pub fn test_dir(label: &str) -> PathBuf {
+        // Packaged Windows runners can redirect TEMP to a path already near MAX_PATH.
+        let root = std::env::var_os("ZENIDE_TEST_ROOT")
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir);
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join(format!("zenide-{label}-{}", &token().unwrap()[..16]));
+        fs::create_dir(&path).unwrap();
+        path
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        #[test]
+        fn owned_cleanup_handles_readonly_files_and_rejects_project_directories() {
+            let root = test_dir("cleanup");
+            let project = root.join("user-project");
+            fs::create_dir(&project).unwrap();
+            let file = project.join("keep.txt");
+            fs::write(&file, "original").unwrap();
+            assert!(remove_owned_dir(&project).is_err());
+            assert_eq!(fs::read_to_string(&file).unwrap(), "original");
+            #[cfg(windows)]
+            {
+                let mut permissions = fs::metadata(&file).unwrap().permissions();
+                permissions.set_readonly(true);
+                fs::set_permissions(&file, permissions).unwrap();
+            }
+            remove_owned_dir(&root).unwrap();
+            assert!(!root.exists());
+        }
+    }
 }

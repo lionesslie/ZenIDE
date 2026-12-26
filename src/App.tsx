@@ -1,14 +1,17 @@
-import { useEffect } from "react";
+import { ProjectForm } from "./components/ProjectForm";
+import { CloseIcon } from "./components/Icons";
+import * as lifecycle from "./launcher/api";
+import { Updates } from "./launcher/Updates";
+import { useEffect, useRef, useState } from "react";
 import { MenuBar } from "./components/MenuBar";
-import { ActivityBar } from "./components/ActivityBar";
+import { ActivityBar } from "./components/IdeChrome";
 import { Sidebar } from "./components/Sidebar";
 import { EditorArea } from "./components/EditorArea";
 import { BottomPanel } from "./components/BottomPanel";
 import { RightPanel } from "./components/RightPanel";
-import { StatusBar } from "./components/StatusBar";
-import { Toasts } from "./components/Toasts";
+import { StatusBar } from "./components/IdeChrome";
+import { Toasts } from "./components/IdeChrome";
 import { SettingsModal } from "./components/SettingsModal";
-import { NewProjectModal } from "./components/NewProjectModal";
 import { QuickOpen } from "./components/QuickOpen";
 import { CommandPalette } from "./components/CommandPalette";
 import { DiffModal } from "./components/DiffModal";
@@ -35,11 +38,52 @@ export default function App() {
   const diff = useStore((state) => state.diff);
 
   useEffect(() => {
+    let previous = "";
+    let timer: number | undefined;
+    const sync = () => {
+      const state = useStore.getState();
+      const file = state.activeFile;
+      const language = state.openFiles.find(item => item.path === file)?.language ?? null;
+      const signature = JSON.stringify([file, language, state.debugActive]);
+      if (signature === previous) return;
+      previous = signature;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        void api.discordUpdate(file, language, state.debugActive).catch(() => undefined);
+      }, 750);
+    };
+    const unsubscribe = useStore.subscribe(sync);
+    sync();
+    return () => { unsubscribe(); window.clearTimeout(timer); };
+  }, []);
+
+  const [closePrompt, setClosePrompt] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [updatesOpen, setUpdatesOpen] = useState(false);
+  const [startupError, setStartupError] = useState<string | null>(null);
+  const closeBusy = useRef(false);
+  const closeProject = async (save: boolean) => {
+    if (closeBusy.current) return;
+    closeBusy.current = true; setClosing(true);
+    try {
+      if (save) { await useStore.getState().saveAll(); if (useStore.getState().openFiles.some((file) => file.dirty)) return; }
+      await lifecycle.closeProject();
+    } catch (error) { useStore.getState().toast(String(error), "error"); }
+    finally { closeBusy.current = false; setClosing(false); }
+  };
+  useEffect(() => {
+    let disposed = false; let stop: (() => void) | undefined;
+    const request = () => { if (useStore.getState().openFiles.some((file) => file.dirty)) setClosePrompt(true); else void closeProject(false); };
+    const off = on("request-close-project", request);
+    const offUpdates = on("show-updates", () => setUpdatesOpen(true));
+    void api.onEvent("request-close-project", request).then((unlisten) => { if (disposed) unlisten(); else stop = unlisten; });
+    return () => { disposed = true; off(); offUpdates(); stop?.(); };
+  }, []);
+
+  useEffect(() => {
     registerExtraLanguages();
     registerLspProviders();
-    void initDebugService();
-    void lspManager.init();
-    void initTaskService();
+    const services = Promise.all([initDebugService(), lspManager.init(), initTaskService()]);
     let alive = true;
     let unlistenPaths: (() => void) | undefined;
     let opening = Promise.resolve();
@@ -56,20 +100,32 @@ export default function App() {
                 await state.saveAll();
                 if (useStore.getState().openFiles.some((file) => file.dirty)) continue;
               }
-              await useStore.getState().setWorkspace(target.path);
+              await lifecycle.launch(target.path);
             } else await useStore.getState().openFile(target.path);
           } catch (error) { useStore.getState().toast(String(error), "error"); }
         }
-      }).catch((error) => console.error("Open file request failed", error));
+      });
+      return opening;
     };
     void (async () => {
+      await services;
       await useStore.getState().bootstrap();
       if (!api.isTauri || !alive) return;
       const unlisten = await api.onEvent("open-paths", openPending);
       if (!alive) { unlisten(); return; }
       unlistenPaths = unlisten;
-      openPending();
-    })();
+      await openPending();
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
+      if (alive) {
+        await lifecycle.ideReady(useStore.getState().workspace ?? "");
+        // One background check per IDE process also covers direct project launches.
+        void lifecycle.preferences().then(async preferences => {
+          if (!preferences.automatic || !alive) return;
+          const info = await lifecycle.check(preferences.channel);
+          if (alive && info.installable) useStore.getState().toast(`ZenIDE ${info.version} is available. Open Help > Check for Updates.`, "info");
+        }).catch(() => undefined);
+      }
+    })().catch((error) => { if (alive) { setStartupError(String(error)); void lifecycle.ideFailed(String(error)).catch(() => undefined); } });
     return () => {
       alive = false;
       unlistenPaths?.();
@@ -211,49 +267,6 @@ export default function App() {
   }, [workspace]);
 
   useEffect(() => {
-    if (!api.isTauri) return;
-    let timer: number | undefined;
-    let previous = "";
-    const update = () => {
-      const state = useStore.getState();
-      if (!state.ready) return;
-      const file = state.openFiles.find((item) => item.path === state.activeFile);
-      const runningTask = [...state.tasks].reverse().find((task) => task.running);
-      const activity: api.DiscordContext = {
-        project: state.workspace ? baseName(state.workspace) : null,
-        file: state.activeFile ? baseName(state.activeFile) : null,
-        language: file?.language ?? state.project?.kind ?? null,
-        task: runningTask?.name ?? null,
-        debug_active: state.debugActive,
-        debug_paused: state.debugPaused,
-      };
-      const signature = JSON.stringify(activity);
-      if (signature !== previous) {
-        previous = signature;
-        void api.discordUpdate(activity).catch(() => undefined);
-      }
-    };
-    const schedule = () => {
-      if (timer !== undefined) window.clearTimeout(timer);
-      timer = window.setTimeout(update, 700);
-    };
-    update();
-    let previousState = useStore.getState();
-    const unsubscribe = useStore.subscribe((state) => {
-      if (state.ready !== previousState.ready || state.workspace !== previousState.workspace || state.activeFile !== previousState.activeFile ||
-           state.project !== previousState.project || state.debugActive !== previousState.debugActive ||
-           state.debugPaused !== previousState.debugPaused ||
-          state.tasks !== previousState.tasks || state.openFiles !== previousState.openFiles) schedule();
-      previousState = state;
-    });
-    return () => {
-      unsubscribe();
-      if (timer !== undefined) window.clearTimeout(timer);
-      void api.discordUpdate(null).catch(() => undefined);
-    };
-  }, []);
-
-  useEffect(() => {
     const handler = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest(".context-menu")) return;
@@ -262,6 +275,8 @@ export default function App() {
     window.addEventListener("contextmenu", handler);
     return () => window.removeEventListener("contextmenu", handler);
   }, []);
+
+  if (startupError) return <div className="app"><MenuBar/><div className="empty-panel"><h2>Project initialization failed</h2><p className="launcher-error" role="alert">{startupError}</p><div className="project-form-actions"><button className="primary-button" onClick={() => window.location.reload()}>Retry</button><button className="small-button" onClick={() => void closeProject(false)}>Return to Projects</button></div></div></div>;
 
   return (
     <div className="app">
@@ -282,6 +297,19 @@ export default function App() {
       {quickOpenOpen && <QuickOpen />}
       {commandPaletteOpen && <CommandPalette />}
       {diff && <DiffModal />}
+      {closePrompt && <div className="overlay"><div className="new-project-modal"><div className="settings-header"><h2>Unsaved changes</h2></div><div className="project-modal-body"><p>Save modified files before closing this project?</p><div className="project-form-actions"><button className="small-button" disabled={closing} onClick={() => setClosePrompt(false)}>Cancel</button><button className="small-button" disabled={closing} onClick={() => void closeProject(false)}>Discard and Close</button><button className="primary-button" disabled={closing} onClick={() => void closeProject(true)}>{closing ? "Closing…" : "Save and Close"}</button></div></div></div></div>}
+      {updatesOpen && <div className="overlay"><div className="new-project-modal"><div className="settings-header"><h2>ZenIDE Updates</h2><button className="small-button" onClick={() => setUpdatesOpen(false)}>Close</button></div><div className="project-modal-body"><Updates /></div></div></div>}
     </div>
   );
+}
+
+// IDE-only project creation dialog.
+export function NewProjectModal() {
+  const home = useStore((state) => state.home);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape" && !busy) useStore.getState().setNewProjectOpen(false); };
+    window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
+  }, [busy]);
+  return <div className="overlay"><div className="new-project-modal"><div className="settings-header"><h2>New Project</h2><button className="icon-button" disabled={busy} title="Close" onClick={() => useStore.getState().setNewProjectOpen(false)}><CloseIcon size={14}/></button></div><div className="project-modal-body"><ProjectForm initialLocation={home} onBusy={setBusy} onCreated={async path => { await lifecycle.launch(path); useStore.getState().setNewProjectOpen(false); }}/></div></div></div>;
 }

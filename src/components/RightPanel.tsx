@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useStore } from "../store";
 import type { OutlineSymbol } from "../types";
 import { ChevronDownIcon, ChevronRightIcon, CloseIcon } from "./Icons";
-import { VariablesView } from "./VariablesView";
+import { VariablesView } from "./DebugPanel";
 
 function OutlineNode({
   symbol,
