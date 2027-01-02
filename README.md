@@ -4,7 +4,7 @@ A desktop IDE built with a Rust/Tauri backend and a React/TypeScript interface.
 Monaco provides the editor and xterm provides the integrated terminal.
 
 ## Features
-
+ 
 - Editable tabs with drag-to-reorder, session restoration, breadcrumbs, search,
   formatting, Vim mode, autosave and configurable keybindings.
 - Automatic language detection for 113 language/file profiles and 230 extensions.
